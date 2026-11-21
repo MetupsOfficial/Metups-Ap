@@ -123,6 +123,18 @@
       </div>
     </div>
 
+    <div id="listingPlanNotice" style="display:none;margin:4px 0 14px;padding:12px;border-radius:10px;background:var(--teal-light);font-size:.82rem"></div>
+
+    <div class="form-group" id="featureListingOption" style="padding:12px;border:1px solid var(--border);border-radius:12px">
+      <strong>Feature this listing</strong>
+      <p style="font-size:.78rem;color:var(--text-muted);margin:4px 0 8px">Optional paid promotion, available on every plan.</p>
+      <select id="featureDuration" class="input-field">
+        <option value="">No promotion</option>
+        <option value="7">7 days — $0.50</option>
+        <option value="30">30 days — $1.50</option>
+      </select>
+    </div>
+
     <!-- Exact item type determines the broad category automatically. -->
     <div style="display:flex;gap:10px">
       <div class="form-group" style="flex:1">
@@ -254,6 +266,7 @@
   let currentUser = null;
   let selectedFiles = [];
   let editProductId = null;   // set when editing
+  let listingControls = null;
   let existingImages = [];   // images already in DB
   let removedImages  = [];   // images user deletes
   let currentTags    = [];   // tag chips array (strings)
@@ -355,6 +368,19 @@
     currentUser = await checkAuth();
 
     if (!currentUser) { window.location.href = '../auth/login.html'; return; }
+    const { data: controls } = await supabaseClient.rpc('get_listing_controls', { p_user_id: currentUser.id });
+    listingControls = controls || null;
+    if (listingControls?.quota) {
+      const quota = listingControls.quota;
+      const notice = document.getElementById('listingPlanNotice');
+      notice.style.display = 'block';
+      const quotaParts = [];
+      if (listingControls.listing_limits_enabled) quotaParts.push(`${quota.weekly_listing_allowance} new listings per rolling 7 days`);
+      if (listingControls.price_cap_enabled) quotaParts.push(`maximum price $${quota.price_cap_usd}`);
+      notice.textContent = quotaParts.length
+        ? `${quota.plan_code} plan: ${quotaParts.join('; ')}.`
+        : 'Listing limits and price caps are currently off.';
+    }
 
     async function autoDetectLocation() {
       try {
@@ -680,6 +706,22 @@
       return;
     }
 
+    if (!editProductId && listingControls?.price_cap_enabled && price > Number(listingControls.quota?.price_cap_usd)) {
+      showMsg(msgDiv, `Your current plan allows listings up to $${listingControls.quota.price_cap_usd}.`, 'error');
+      return;
+    }
+    if (!editProductId && listingControls?.listing_limits_enabled) {
+      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { count, error: countError } = await supabaseClient.from('products').select('id', { count: 'exact', head: true })
+        .eq('seller_id', currentUser.id).gte('created_at', since);
+      const allowed = Number(listingControls.quota?.weekly_listing_allowance || 5);
+      const credits = Number(listingControls.quota?.topup_credits_remaining || 0);
+      if (!countError && count >= allowed && credits < 1) {
+        showMsg(msgDiv, `Weekly listing limit reached (${allowed} uploads in the last 7 days).`, 'error');
+        return;
+      }
+    }
+
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
 
@@ -712,7 +754,29 @@
         await uploadImages(productId);
       }
 
-      showMsg(msgDiv, '✅ Listing saved!', 'success');
+      const featureDays = Number(document.getElementById('featureDuration')?.value || 0);
+      let promotionPending = false;
+      if (featureDays === 7 || featureDays === 30) {
+        const fee = featureDays === 7 ? 0.50 : 1.50;
+        const { data: payment, error: paymentError } = await supabaseClient.rpc('initiate_paid_payment', {
+          p_purpose: 'featured_listing', p_method: 'ecocash', p_amount: fee,
+          p_metadata: { listing_id: productId, duration_days: featureDays }
+        });
+        if (paymentError || !payment?.ok) {
+          showMsg(msgDiv, payment?.error || paymentError?.message || 'Listing saved, promotion payment could not be started.', 'error');
+        } else {
+          const reference = prompt(`Send $${fee.toFixed(2)} by EcoCash, then enter the transaction reference. Promotion starts after admin verification.`);
+          if (reference?.trim()) {
+            const { data: submitted, error: referenceError } = await supabaseClient.rpc('confirm_paid_payment_reference', {
+              p_payment_id: payment.payment_id, p_reference: reference.trim()
+            });
+            if (referenceError || !submitted?.ok) showMsg(msgDiv, submitted?.error || referenceError?.message || 'Promotion payment reference was not saved.', 'error');
+            else promotionPending = true;
+          }
+        }
+      }
+
+      showMsg(msgDiv, promotionPending ? '✅ Listing saved. Promotion payment is awaiting verification.' : '✅ Listing saved!', 'success');
       btn.innerHTML = '✅ Saved!';
 
       // Show share sheet instead of auto-redirecting

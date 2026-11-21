@@ -38,6 +38,9 @@ export function scoreProduct(product, criteria, now = new Date()) {
 
   score += freshnessScore(product.created_at, now);
   score += reputationScore(product.seller);
+  // Paid promotion and verified-seller boosts are independent of subscription.
+  if (product.is_featured && (!product.featured_until || new Date(product.featured_until) > now)) score += 0.30;
+  if (product.seller_is_verified) score += 0.15;
   return Math.round(score * 100) / 100;
 }
 

@@ -35,7 +35,7 @@ export async function searchProducts(supabase, criteria, options = {}) {
   const excludeIds = normaliseProductIds(options.excludeIds);
   let query = supabase
     .from('products')
-    .select('id,title,description,price,condition,category,item_type,location,city_name,created_at,seller:profiles!seller_id(id,full_name,phone,rating_avg,rating_count),product_images(image_url,image_order)')
+    .select('id,title,description,price,condition,category,item_type,location,city_name,created_at,is_featured,featured_until,seller_is_verified,seller:profiles!seller_id(id,full_name,phone,rating_avg,rating_count),product_images(image_url,image_order)')
     .eq('is_active', true)
     .eq('sold', false)
     .limit(limit);

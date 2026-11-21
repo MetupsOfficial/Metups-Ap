@@ -1348,6 +1348,7 @@
         <button class="page-btn" id="userNext" onclick="usersPage(1)">Next →</button>
       </div>
     </div>
+
   </div>
 
   <!-- ── Listings section ── -->
@@ -1379,6 +1380,7 @@
         <button class="page-btn" id="listingNext" onclick="listingsPage(1)">Next →</button>
       </div>
     </div>
+
   </div>
 
   <!-- ── Moderation section ── -->
@@ -1409,6 +1411,11 @@
   <!-- ── Supporters section ── -->
   <div class="section" id="section-supporters">
 
+    <div class="table-card" style="margin-bottom:20px">
+      <div class="table-header"><h3>Release Controls</h3><button class="refresh-btn" onclick="loadFeatureFlags()">Refresh</button></div>
+      <div id="featureFlagsList" style="padding:16px;color:var(--text-muted)">Loading release controls…</div>
+    </div>
+
     <!-- Summary cards -->
     <div class="kpi-grid" id="supporterKpis" style="margin-bottom:20px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))"></div>
 
@@ -1438,6 +1445,11 @@
         <button class="page-btn" id="supportPrev" onclick="supportPage(-1)">← Prev</button>
         <button class="page-btn" id="supportNext" onclick="supportPage(1)">Next →</button>
       </div>
+    </div>
+    <div class="table-card" style="margin-top:20px">
+      <div class="table-header"><h3>Other Payments</h3><button class="refresh-btn" onclick="loadOtherPayments()">Refresh</button></div>
+      <table><thead><tr><th>Purpose</th><th>User</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="otherPaymentsBody"><tr><td colspan="7" class="empty-state">Loading…</td></tr></tbody></table>
     </div>
   </div>
 
@@ -2041,7 +2053,7 @@ function refreshCurrentSection() {
     users:      loadUsers,
     listings:   loadListings,
     moderation: loadFlags,
-    supporters: loadSupporters,
+    supporters: async () => { await Promise.all([loadSupporters(), loadFeatureFlags(), loadOtherPayments()]); },
     admins:     loadAdmins,
     audit:      loadAudit,
     workspace:  async () => {
@@ -3274,6 +3286,43 @@ async function loadSupporters() {
       '<td>' + actions + '</td>' +
       '</tr>';
   }).join('');
+}
+
+async function loadFeatureFlags() {
+  const host = document.getElementById('featureFlagsList');
+  if (!host) return;
+  const data = await rpc('admin_get_feature_flags', { p_token: token });
+  if (!data?.ok) { host.textContent = data?.error || 'Could not load release controls'; return; }
+  host.innerHTML = (data.flags || []).map(function(flag) {
+    return '<label style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 2px;border-bottom:1px solid var(--border)">' +
+      '<span><strong style="display:block;color:var(--white)">' + esc(flag.key) + '</strong><small>' + esc(flag.description || '') + '</small></span>' +
+      '<input type="checkbox" ' + (flag.enabled ? 'checked' : '') + ' onchange="setFeatureFlag(\'' + esc(flag.key) + '\',this.checked)" aria-label="Enable ' + esc(flag.key) + '">' +
+      '</label>';
+  }).join('');
+}
+
+async function setFeatureFlag(key, enabled) {
+  const result = await rpc('admin_set_feature_flag', { p_token: token, p_key: key, p_enabled: enabled });
+  if (!result?.ok) { showToast(result?.error || 'Could not update release control', 'error'); await loadFeatureFlags(); return; }
+  showToast(key + (enabled ? ' enabled' : ' disabled'));
+}
+
+async function loadOtherPayments() {
+  const body = document.getElementById('otherPaymentsBody');
+  if (!body) return;
+  const data = await rpc('admin_get_payments', { p_token: token, p_purpose: null, p_page: 0 });
+  if (!data?.ok) { body.innerHTML = '<tr><td colspan="7" class="empty-state">' + esc(data?.error || 'Could not load payments') + '</td></tr>'; return; }
+  const rows = (data.payments || []).filter(p => p.purpose !== 'support_tip');
+  if (!rows.length) { body.innerHTML = '<tr><td colspan="7" class="empty-state">No other payments</td></tr>'; return; }
+  body.innerHTML = rows.map(p => '<tr><td>' + esc(p.purpose) + '</td><td>' + esc(p.name || '—') + '</td><td>$' + Number(p.amount).toFixed(2) + '</td><td>' + esc(p.method) + '</td><td>' + esc(p.reference || '—') + '</td><td>' + esc(p.status) + '</td><td>' + (p.status === 'pending' ? '<button class="action-btn" onclick="verifyPaidPayment(\'' + p.id + '\',\'verify\')">Verify</button> <button class="action-btn danger" onclick="verifyPaidPayment(\'' + p.id + '\',\'reject\')">Reject</button>' : '—') + '</td></tr>').join('');
+}
+
+async function verifyPaidPayment(paymentId, action) {
+  if (!confirm(action === 'verify' ? 'Verify payment and apply the purchase?' : 'Reject this payment?')) return;
+  const result = await rpc('admin_verify_paid_payment', { p_token: token, p_payment_id: paymentId, p_action: action });
+  if (!result?.ok) { showToast(result?.error || 'Payment action failed', 'error'); return; }
+  showToast(action === 'verify' ? 'Payment verified and purchase applied' : 'Payment rejected');
+  loadOtherPayments();
 }
 
 async function verifySupport(paymentId, action) {

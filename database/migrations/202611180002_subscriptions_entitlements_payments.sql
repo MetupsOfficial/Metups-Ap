@@ -111,6 +111,7 @@ ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS email text;
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS amount numeric(12,2) NOT NULL DEFAULT 0;
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS method text NOT NULL DEFAULT 'ecocash';
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS message text;
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS phone text;
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS reference text;
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'pending';
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
@@ -309,17 +310,29 @@ RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
   WHERE p.id = p_product_id
 $$;
 
--- Legacy support RPC signatures, preserved for frontend/features/support.html.
+-- Store a support request on the supplied schema, including the mobile number
+-- needed when a payment provider is configured. This RPC does not claim to
+-- send a mobile-money prompt; the provider integration is a separate step.
+DROP FUNCTION IF EXISTS public.initiate_support_payment(text,text,numeric,text,text,uuid);
 CREATE OR REPLACE FUNCTION public.initiate_support_payment(
-  p_name text, p_email text, p_amount numeric, p_method text, p_message text DEFAULT NULL,
-  p_user_id uuid DEFAULT NULL
+  p_name text, p_phone text, p_amount numeric
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_id uuid;
+DECLARE v_id uuid; v_user uuid := auth.uid();
 BEGIN
-  IF p_method NOT IN ('ecocash','paynow') THEN RETURN jsonb_build_object('ok',false,'error','Unsupported payment method'); END IF;
-  INSERT INTO payments (name,email,amount,method,message,user_id,purpose,status)
-  VALUES (p_name,p_email,p_amount,p_method,p_message,p_user_id,'support_tip','pending') RETURNING id INTO v_id;
-  RETURN jsonb_build_object('ok',true,'payment_id',v_id);
+  IF NULLIF(trim(p_name),'') IS NULL OR length(trim(p_name)) > 100 THEN
+    RETURN jsonb_build_object('ok',false,'error','Enter a valid name');
+  END IF;
+  IF NULLIF(trim(p_phone),'') IS NULL OR length(trim(p_phone)) > 24
+     OR length(regexp_replace(p_phone,'[^0-9]','','g')) < 7 THEN
+    RETURN jsonb_build_object('ok',false,'error','Enter a valid mobile number');
+  END IF;
+  IF p_amount IS NULL OR p_amount < 0.5 OR p_amount > 10000 THEN
+    RETURN jsonb_build_object('ok',false,'error','Support amount must be between $0.50 and $10,000');
+  END IF;
+  INSERT INTO payments (name,phone,amount,method,user_id,purpose,status)
+  VALUES (trim(p_name),trim(p_phone),p_amount,'ecocash',v_user,'support_tip','pending')
+  RETURNING id INTO v_id;
+  RETURN jsonb_build_object('ok',true,'payment_id',v_id,'status','pending');
 END $$;
 
 CREATE OR REPLACE FUNCTION public.confirm_support_payment(p_payment_id uuid, p_reference text)
@@ -339,7 +352,7 @@ BEGIN
   IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'error','Invalid or expired session'); END IF;
   SELECT count(*) INTO v_total FROM payments WHERE purpose='support_tip' AND (p_status='all' OR status=p_status);
   SELECT COALESCE(jsonb_agg(to_jsonb(x)), '[]'::jsonb) INTO v_rows FROM (
-    SELECT id,name,email,amount,method,reference,message,status,created_at FROM payments
+    SELECT id,name,phone,email,amount,method,reference,message,status,created_at FROM payments
      WHERE purpose='support_tip' AND (p_status='all' OR status=p_status)
      ORDER BY created_at DESC OFFSET GREATEST(p_page,0)*50 LIMIT 50
   ) x;
@@ -516,12 +529,13 @@ GRANT EXECUTE ON FUNCTION public.grant_plan(uuid,text,integer), public.add_listi
 REVOKE ALL ON FUNCTION public.is_plan_active(uuid), public.getPerks(uuid), public.getQuota(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_plan_active(uuid), public.getPerks(uuid), public.getQuota(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_listing_controls(uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.initiate_support_payment(text,text,numeric,text,text,uuid),
+GRANT EXECUTE ON FUNCTION public.initiate_support_payment(text,text,numeric),
   public.initiate_paid_payment(text,text,numeric,jsonb),
   public.confirm_support_payment(uuid,text), public.confirm_paid_payment_reference(uuid,text),
   public.admin_verify_paid_payment(text,uuid,text), public.admin_get_supporters(text,text,integer),
   public.admin_verify_support(text,uuid,text), public.admin_get_payments(text,text,integer),
   public.admin_get_feature_flags(text), public.admin_set_feature_flag(text,text,boolean) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.initiate_support_payment(text,text,numeric) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.initiate_paid_payment(text,text,numeric,jsonb),
   public.confirm_paid_payment_reference(uuid,text), public.admin_verify_paid_payment(text,uuid,text)
   FROM PUBLIC, anon, authenticated;

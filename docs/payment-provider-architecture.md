@@ -4,6 +4,10 @@
 
 Keep every checkout in the Metups page. Users must never be sent to a Paynow hosted checkout. Switching gateways should change one server configuration value; product pages, subscriptions, promotions, support, and admin review should continue using the same `payments` rows and RPCs.
 
+## Current support page state
+
+The support page now captures only name, phone number, and amount. It creates a pending support request and shows that no mobile-money prompt has been sent. The phone is exposed to the admin payment review RPC so the operator can follow up. The card option is visibly disabled until Pesepay Embedded Checkout credentials and endpoints are configured. Do not describe the saved request as a completed or initiated payment.
+
 ## Existing schema mapping
 
 The supplied live schema already has `public.payments`. Keep it as the only payment table. Preserve its existing support fields and add provider-neutral gateway fields where needed:

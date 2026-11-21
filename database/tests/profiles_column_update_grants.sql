@@ -23,13 +23,13 @@ SET LOCAL ROLE authenticated;
 
 SELECT throws_ok(
   format(
-    'UPDATE public.profiles SET role = %L WHERE id = %L::uuid',
-    'admin',
+    'UPDATE public.profiles SET is_admin = %L WHERE id = %L::uuid',
+    true,
     current_setting('metups.test.user_id')
   ),
   '42501',
   NULL,
-  'authenticated self-update targeting the admin role is rejected'
+  'authenticated self-update targeting is_admin is rejected'
 );
 
 RESET ROLE;

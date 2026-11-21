@@ -17,3 +17,5 @@ All feature flags are inserted disabled and existing flag values are preserved o
 ## Schema validation still needed
 
 The repository has no configured database URL or local Supabase/Postgres test harness, so SQL migrations and pgTAP tests could not be executed here. In particular, apply the migration to a disposable copy first and verify legacy `support_payments` column compatibility if that table exists in the live project. Configure Paynow credentials and settlement callbacks before enabling paid checkout.
+
+The later schema snapshot supplied by Eugine confirms that profiles has `is_admin` (the regression test now targets that exact column) and that a `payments` table already exists with `purpose`, `metadata`, `method`, and `reference`. It also shows `admin_sessions(token_hash)`, while repository admin SQL authenticates through `admin_tokens(token)`. See [the provider architecture](docs/payment-provider-architecture.md) for the reconciled migration plan. The admin session mismatch and provider callback integration still need implementation against the live schema before the current subscription migration is safe to apply.

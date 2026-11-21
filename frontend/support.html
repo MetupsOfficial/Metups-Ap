@@ -515,10 +515,6 @@
         <span class="method-icon">📱</span>
         <span class="method-name">EcoCash</span>
       </button>
-      <button type="button" class="method-tab" onclick="selectMethod('paynow', this)" id="tab-paynow">
-        <span class="method-icon">💳</span>
-        <span class="method-name">Paynow</span>
-      </button>
     </div>
 
     <!-- EcoCash panel -->
@@ -546,26 +542,6 @@
                style="font-family:monospace;letter-spacing:1px">
         <p style="font-size:.72rem;color:var(--text-muted);margin-top:4px">
           Found in your EcoCash SMS confirmation
-        </p>
-      </div>
-    </div>
-
-    <!-- Paynow panel -->
-    <div id="panel-paynow" style="display:none">
-      <div class="paynow-panel">
-        <div class="paynow-logo">Paynow</div>
-        <div class="paynow-desc">
-          Pay securely via Paynow — accepts EcoCash, OneMoney, Visa and Mastercard
-        </div>
-        <div class="paynow-methods">
-          <span class="paynow-method-chip">📱 EcoCash</span>
-          <span class="paynow-method-chip">📱 OneMoney</span>
-          <span class="paynow-method-chip">💳 Visa</span>
-          <span class="paynow-method-chip">💳 Mastercard</span>
-        </div>
-        <p style="font-size:.75rem;color:var(--text-muted)">
-          You will be redirected to Paynow to complete payment securely.
-          Your supporter badge is awarded after payment confirms.
         </p>
       </div>
     </div>
@@ -630,7 +606,6 @@
   let selectedMethod = 'ecocash';
   let currentPaymentId = null;
   let currentUser = null;
-  const PAYNOW_FALLBACK_URL = 'https://www.paynow.co.zw/Payment/Link/?q=c2VhcmNoPXJlb3duY29ubmVjdCU0MGdtYWlsLmNvbSZhbW91bnQ9MC4wMCZyZWZlcmVuY2U9Jmw9MA%3d%3d';
 
   function restoreSubmitButton() {
     const btn = document.getElementById('submitBtn');
@@ -689,7 +664,6 @@
     document.querySelectorAll('.method-tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     document.getElementById('panel-ecocash').style.display = method === 'ecocash' ? 'block' : 'none';
-    document.getElementById('panel-paynow').style.display  = method === 'paynow'  ? 'block' : 'none';
   };
 
   // ── Copy EcoCash number ────────────────────────────────────────
@@ -739,7 +713,7 @@
 
       currentPaymentId = initData.payment_id;
 
-      // Step 2: Submit reference number (EcoCash) or redirect (Paynow)
+      // Step 2: Submit the EcoCash reference without leaving Metups.
       if (selectedMethod === 'ecocash') {
         const { data: confData, error: confErr } = await supabaseClient.rpc(
           'confirm_support_payment', {
@@ -754,15 +728,6 @@
 
         showThankYou(name, 'ecocash');
 
-      } else if (selectedMethod === 'paynow') {
-        const redirectUrl =
-          initData?.paynow_redirect_url ||
-          initData?.redirect_url ||
-          initData?.payment_url ||
-          initData?.url ||
-          PAYNOW_FALLBACK_URL;
-
-        window.location.href = redirectUrl;
       }
 
     } catch (err) {

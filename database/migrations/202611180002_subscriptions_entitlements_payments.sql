@@ -441,10 +441,16 @@ BEGIN
     ELSE RETURN jsonb_build_object('ok',false,'error','Unsupported payment purpose');
   END CASE;
   IF p_amount <> v_expected THEN RETURN jsonb_build_object('ok',false,'error','Payment amount does not match the selected option'); END IF;
+  -- Card checkout must use the configured embedded provider adapter. Until
+  -- that server endpoint is installed, do not create a payment that implies a
+  -- hosted redirect or could be mistaken for an initiated card transaction.
+  IF p_method='card' THEN
+    RETURN jsonb_build_object('ok',false,'error','Embedded card checkout is not configured yet; choose EcoCash for now');
+  END IF;
   INSERT INTO payments (user_id,name,email,amount,method,purpose,metadata,status)
   SELECT v_user, COALESCE(full_name,email,''), email, p_amount, p_method, p_purpose, COALESCE(p_metadata,'{}'), 'pending'
     FROM profiles WHERE id=v_user RETURNING id INTO v_id;
-  RETURN jsonb_build_object('ok',true,'payment_id',v_id,'mode',CASE WHEN p_method='card' THEN 'redirect' ELSE 'poll' END);
+  RETURN jsonb_build_object('ok',true,'payment_id',v_id,'mode','in_page');
 END $$;
 
 CREATE OR REPLACE FUNCTION public.settle_paid_payment(p_payment_id uuid, p_reference text DEFAULT NULL)

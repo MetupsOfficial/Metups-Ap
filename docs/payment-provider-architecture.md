@@ -6,7 +6,7 @@ Keep every checkout in the Metups page. Users must never be sent to a Paynow hos
 
 ## Current support page state
 
-The support page now captures only name, phone number, and amount. It creates a pending support request and shows that no mobile-money prompt has been sent. The phone is exposed to the admin payment review RPC so the operator can follow up. The card option is visibly disabled until Pesepay Embedded Checkout credentials and endpoints are configured. Do not describe the saved request as a completed or initiated payment.
+The support page captures name, EcoCash phone number, and amount. The current implementation sends an in-page Paynow mobile-money request, then polls Paynow from the Worker and verifies signed result callbacks. It is not active until the migration is applied and Worker values `PAYNOW_INTEGRATION_ID`, `PAYNOW_INTEGRATION_KEY`, and `PAYNOW_AUTH_EMAIL` are installed. The Paynow integration must have EcoCash enabled. The card option stays disabled until Pesepay Embedded Checkout is implemented and configured.
 
 ## Existing schema mapping
 
@@ -28,13 +28,13 @@ Existing payments must be backfilled to `provider='paynow'` only after the old r
 
 ## Server boundary
 
-Add a payment service behind the existing backend Worker. Browser code calls one authenticated Metups endpoint and never contacts either gateway directly. The Worker:
+The payment service runs behind the backend Worker on the same-origin `/api/payments/*` route. Browser code never contacts a gateway directly. Public support requests are validated and rate-limited by phone; authenticated purchase flows should validate the Supabase bearer token. The Worker:
 
-1. Validates the Supabase bearer token and obtains the caller's user ID.
-2. Creates or validates the pending `payments` record using the existing purpose and amount rules.
-3. Selects a provider adapter using `PAYMENT_PROVIDER` (`paynow` or `pesepay`).
-4. Creates the gateway transaction, then stores its provider reference, checkout URL, poll URL, and initial status in the same payment row.
-5. Returns one normalized response to the browser: `{ mode: 'embedded', checkoutToken, providerReference }` for Pesepay card checkout, or `{ mode: 'in_page', instructions, pollUrl }` for an in-page/mobile flow. It never returns a URL for `window.location` navigation.
+1. Validates request fields, limits repeated EcoCash prompts per phone, and checks there is no pending prompt.
+2. Creates a pending `payments` row through its service-role Supabase client.
+3. Calls Paynow's mobile endpoint with EcoCash method, phone, amount, and a signed result URL. Paynow integration credentials remain on the Worker.
+4. Stores the Paynow reference, poll URL, and initial state in the same payment row.
+5. Returns instructions to the browser, which stays on Metups and polls the Worker status endpoint. The Worker verifies the Paynow response/callback hashes, merchant reference, and amount before marking a payment verified.
 
 The browser return URL is informational only. The payment is fulfilled only after a signed/verified provider callback or a server-to-server status check confirms the expected reference, amount, currency, and successful status. Fulfillment calls the service-role-only settlement RPC once; repeated callbacks are idempotent.
 
@@ -53,14 +53,14 @@ Both adapters return the normalized response above and a normalized terminal sta
 
 ## Provider-specific behavior
 
-- **Paynow:** permit only `sendMobile()` methods that initiate and confirm on the Metups page (for example, EcoCash/OneMoney). Do not use Paynow `send()` for cards because it returns a hosted redirect URL. If the selected Paynow method would require hosted checkout, return a clear unsupported-method error and keep the current page open. Verify poll results and callback hashes server-side. Keep Paynow's integration ID/key as Worker secrets.
+- **Paynow:** support EcoCash `sendMobile()` for an in-page PIN prompt and poll. The Paynow integration must have EcoCash enabled in its merchant settings. Do not use Paynow `send()` for cards because it returns a hosted redirect URL. Verify initiation responses, poll results, callback hashes, amount, and merchant reference server-side. Keep `PAYNOW_INTEGRATION_ID`, `PAYNOW_INTEGRATION_KEY`, and the account email in Worker configuration; Paynow's mobile flow expects a valid `authemail` value.
 - **Pesepay:** use Embedded Checkout, not Hosted Checkout. Mount its checkout element in Metups and let it collect payment details in the provider's secure frame. Its integration endpoints require an encrypted `{ payload }` envelope using AES-256-CBC, a 32-character application encryption key, and the first 16 key characters as IV. Keep both integration and encryption keys as Worker secrets. Verify callback/status with Pesepay's server API before settling. If the embedded element fails to load, show an error/retry option in place; do not fall back to a hosted redirect.
 
-Official references: [Paynow Node.js quickstart](https://developers.paynow.co.zw/docs/paynow/nodejs_quickstart/), [Paynow callback status fields](https://developers.paynow.co.zw/docs/paynow/status_update/), [Pesepay Embedded Checkout](https://developers.pesepay.com/embedded-checkout/), [Pesepay embedded quickstart](https://developers.pesepay.com/embedded-checkout/quickstart/), [Pesepay encryption guide](https://developers.pesepay.com/security/encryption/), [Pesepay integration choice](https://developers.pesepay.com/getting-started/choose-your-integration/).
+Official references: [Paynow mobile transaction](https://developers.paynow.co.zw/docs/paynow/initiate_mobile_transaction/), [Paynow Node.js quickstart](https://developers.paynow.co.zw/docs/paynow/nodejs_quickstart/), [Paynow hash generation](https://developers.paynow.co.zw/docs/paynow/generating_hash/), [Paynow callback status fields](https://developers.paynow.co.zw/docs/paynow/status_update/), [Pesepay Embedded Checkout](https://developers.pesepay.com/embedded-checkout/), [Pesepay embedded quickstart](https://developers.pesepay.com/embedded-checkout/quickstart/), [Pesepay encryption guide](https://developers.pesepay.com/security/encryption/), [Pesepay integration choice](https://developers.pesepay.com/getting-started/choose-your-integration/).
 
 ## Switching providers
 
-Set `PAYMENT_PROVIDER=paynow` or `PAYMENT_PROVIDER=pesepay` in the Worker environment. Store both providers' credentials as separate secrets before switching. Keep provider keys out of frontend runtime config and SQL. Deploy the config change, then run a small sandbox payment and callback reconciliation before routing live traffic. Existing payments keep their recorded `provider`; status checks must dispatch by that row value, not by the current default provider. Paynow card/web checkout is intentionally unavailable under the no-redirect requirement; use Pesepay Embedded Checkout for cards.
+Paynow is currently used for EcoCash PIN prompts. Store `PAYNOW_INTEGRATION_ID`, `PAYNOW_INTEGRATION_KEY`, and `PAYNOW_AUTH_EMAIL` in Worker configuration; never put credentials in frontend runtime config or SQL. Deploy the migration and Worker, then use Paynow's test-mode numbers for a sandbox check. Existing payments keep their recorded `provider`; status checks dispatch by that row value. Paynow card/web checkout stays unavailable under the no-redirect requirement; use Pesepay Embedded Checkout for cards when credentials and the browser element are ready.
 
 ## Required schema reconciliation before implementation
 

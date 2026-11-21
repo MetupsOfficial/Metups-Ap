@@ -18,6 +18,9 @@
     },
     "production": {
       "name": "metups-whatsapp",
+      "routes": [
+        { "pattern": "metups.com/api/payments/*", "zone_name": "metups.com" }
+      ],
       "vars": {
         "ENVIRONMENT": "production"
       }

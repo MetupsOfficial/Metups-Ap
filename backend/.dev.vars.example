@@ -15,6 +15,10 @@ AI_TOTAL_TIMEOUT_MS=12000
 WHATSAPP_RATE_LIMIT_PER_MINUTE=20
 SEARCH_REFINEMENT_CHEAPER_FACTOR=0.8
 METUPS_PUBLIC_URL=https://metups.com
+PAYNOW_INTEGRATION_ID=your-paynow-integration-id
+PAYNOW_INTEGRATION_KEY=your-paynow-integration-key
+# Optional. In Paynow Express Checkout test mode this must match your merchant login email.
+PAYNOW_AUTH_EMAIL=your-paynow-account-email
 
 # Optional local OpenAI-compatible provider. If these are absent, Gemini is
 # used for AI classification. Never put a real key in this example file.

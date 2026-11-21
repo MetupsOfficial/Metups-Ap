@@ -14,11 +14,15 @@ import { consumePhoneRateLimit } from './rate-limit-service.js';
 import { runWorkersAIBenchmark, isWorkersAIModel, } from './ai/providers/workersAI';
 import { buildSearchContext, getSeenProductIds, hasSearchCriteriaChanged } from './search-history-service.js';
 import { buildSearchDraft, clearSearchDraft, getSearchDraft, nextSearchClarification, resolveSearchDraftAnswer } from './buyer-conversation-service.js';
+import { createSupportPayment, getSupportPaymentStatus, handlePaynowCallback } from './paynow-support-service';
 
 export interface Env {
   ENVIRONMENT?: 'development' | 'production';
   SUPABASE_URL: string;
   SUPABASE_SECRET_KEY: string;
+  PAYNOW_INTEGRATION_ID?: string;
+  PAYNOW_INTEGRATION_KEY?: string;
+  PAYNOW_AUTH_EMAIL?: string;
   WHATSAPP_VERIFY_TOKEN: string;
   META_APP_SECRET: string;
   SESSION_TTL_MINUTES?: string;
@@ -107,6 +111,17 @@ async function routeRequest(
 ): Promise<Response> {
   if (url.pathname === '/health' && request.method === 'GET') {
     return json({ status: 'ok', timestamp: new Date().toISOString(), environment: env.ENVIRONMENT ?? 'development' });
+  }
+
+  if (url.pathname === '/api/payments/support' && request.method === 'POST') {
+    return createSupportPayment(request, env);
+  }
+  const supportPaymentStatus = url.pathname.match(/^\/api\/payments\/support\/([0-9a-f-]{36})$/i);
+  if (supportPaymentStatus && request.method === 'GET') {
+    return getSupportPaymentStatus(supportPaymentStatus[1], env);
+  }
+  if (url.pathname === '/api/payments/paynow/callback' && request.method === 'POST') {
+    return handlePaynowCallback(request, env);
   }
 
     

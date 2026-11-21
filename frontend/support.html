@@ -15,8 +15,6 @@
   <link rel="preload" href="/assets/css/font-awesome.css" as="style"
         onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="/assets/css/font-awesome.css"></noscript>
-  <script src="/assets/js/runtime-config.js"></script>
-  <script src="/assets/js/supabase.min.js"></script>
   <link rel="manifest" href="/pwa/manifest.json">
   <meta name="theme-color" content="#4DD9C0">
   <style>
@@ -80,7 +78,7 @@
 <main class="support-body">
   <section class="support-card" id="supportForm" aria-labelledby="supportTitle">
     <h2 class="support-card-title" id="supportTitle">Send a support request</h2>
-    <p class="support-intro">Add your name, phone number and amount. We’ll use your number for the mobile payment request.</p>
+    <p class="support-intro">Add your name, EcoCash number and amount. We’ll send a PIN approval prompt to your phone.</p>
 
     <div class="form-group">
       <label for="supportName">Your name</label>
@@ -105,21 +103,19 @@
     </div>
 
     <div class="payment-choice">
-      <div><strong>Mobile payment request</strong><small>We’ll save your request with the phone number above.</small></div>
-      <button type="button" class="btn btn-primary" id="requestButton" onclick="requestPayment()">Request payment</button>
+      <div><strong>EcoCash</strong><small>Approve securely with your EcoCash PIN on your phone.</small></div>
+      <button type="button" class="btn btn-primary" id="requestButton" onclick="requestPayment()">Send PIN prompt</button>
     </div>
     <div class="payment-choice coming-soon">
       <div><strong>Pay with card</strong><small>Secure on-page checkout with Pesepay. Coming soon.</small></div>
       <button type="button" class="btn" disabled aria-disabled="true">Coming soon</button>
     </div>
-    <p class="support-note">Mobile payment requests are not sent automatically yet. We’ll save your details for follow-up. No payment is taken by submitting this form.</p>
+    <p class="support-note">Your PIN is entered only on your phone. Metups never asks for or receives your PIN.</p>
     <div id="formMessage" role="status" aria-live="polite" style="display:none;margin-top:16px"></div>
   </section>
 </main>
 
 <script type="module">
-  import { supabaseClient } from '/assets/js/supabase.js';
-
   let amount = 2;
 
   window.selectAmount = (value, button) => {
@@ -144,33 +140,70 @@
     if (!Number.isFinite(amount) || amount < 0.5 || amount > 10000) return showMessage('Enter an amount between $0.50 and $10,000.', 'error');
 
     button.disabled = true;
-    button.textContent = 'Saving…';
+    button.textContent = 'Sending prompt…';
     try {
-      const { data, error } = await supabaseClient.rpc('initiate_support_payment', {
-        p_name: name,
-        p_phone: phone,
-        p_amount: amount,
+      const response = await fetch('/api/payments/support', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name, phone, amount }),
       });
-      if (error || !data?.ok) throw new Error(data?.error || error?.message || 'Could not save your request.');
-      showMessage('Your request has been saved. A payment prompt has not been sent yet; Metups will follow up using the number you provided.', 'success');
-      document.getElementById('supportName').value = '';
-      document.getElementById('supportPhone').value = '';
-      document.getElementById('customAmount').value = '';
-      amount = 2;
-      document.querySelectorAll('.amount-btn').forEach(item => item.classList.toggle('active', item.textContent.trim() === '$2'));
+      const result = await response.json();
+      if (!response.ok || !result?.ok) throw new Error(result?.error || 'Could not send the EcoCash prompt.');
+      sessionStorage.setItem('metupsSupportPaymentId', result.paymentId);
+      showMessage(result.instructions || 'Check your phone and enter your EcoCash PIN to approve the payment.', 'success');
+      button.textContent = 'Waiting for approval…';
+      await waitForPayment(result.paymentId);
     } catch (error) {
       showMessage(error.message || 'Could not save your request. Please try again.', 'error');
-    } finally {
       button.disabled = false;
-      button.textContent = 'Request payment';
+      button.textContent = 'Send PIN prompt';
     }
   };
+
+  async function waitForPayment(paymentId) {
+    const button = document.getElementById('requestButton');
+    const deadline = Date.now() + 3 * 60 * 1000;
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      try {
+        const response = await fetch(`/api/payments/support/${encodeURIComponent(paymentId)}`, { cache: 'no-store' });
+        const result = await response.json();
+        if (!response.ok) continue;
+        if (result.status === 'paid') {
+          sessionStorage.removeItem('metupsSupportPaymentId');
+          showMessage('Payment received. Thank you for supporting Metups!', 'success');
+          button.textContent = 'Payment complete';
+          return;
+        }
+        if (result.status === 'failed') {
+          sessionStorage.removeItem('metupsSupportPaymentId');
+          showMessage('The payment was not completed. You can try again when ready.', 'error');
+          button.disabled = false;
+          button.textContent = 'Send PIN prompt';
+          return;
+        }
+      } catch {
+        // Continue waiting; the provider status endpoint may be temporarily unavailable.
+      }
+    }
+    showMessage('No final result yet. Refresh this page to continue checking, or wait for Paynow to send its payment update.', 'info');
+    button.textContent = 'Still waiting…';
+  }
+
+  const previousPaymentId = sessionStorage.getItem('metupsSupportPaymentId');
+  if (previousPaymentId) {
+    const button = document.getElementById('requestButton');
+    button.disabled = true;
+    button.textContent = 'Checking payment…';
+    showMessage('Checking the status of your EcoCash payment.', 'info');
+    waitForPayment(previousPaymentId);
+  }
 
   function showMessage(message, type) {
     const element = document.getElementById('formMessage');
     element.textContent = message;
     element.style.display = 'block';
-    element.style.color = type === 'error' ? '#b42318' : 'var(--teal-dark)';
+    element.style.color = type === 'error' ? '#b42318' : type === 'info' ? 'var(--blue)' : 'var(--teal-dark)';
   }
 </script>
 

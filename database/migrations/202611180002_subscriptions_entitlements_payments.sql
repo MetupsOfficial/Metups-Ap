@@ -109,10 +109,18 @@ ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES pub
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS name text NOT NULL DEFAULT '';
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS email text;
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS amount numeric(12,2) NOT NULL DEFAULT 0;
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS currency text NOT NULL DEFAULT 'USD';
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'ecocash';
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS method text NOT NULL DEFAULT 'ecocash';
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS message text;
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS phone text;
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS provider text;
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS provider_reference text;
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS provider_poll_url text;
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS provider_status text;
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS reference text;
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS reference_number text;
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS paynow_poll_url text;
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'pending';
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS verified_at timestamptz;
@@ -121,6 +129,31 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.payments FROM anon, authenticated;
 CREATE INDEX IF NOT EXISTS payments_purpose_status_created_idx
   ON public.payments (purpose, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.support_payment_request_limits (
+  phone_hash text PRIMARY KEY,
+  window_started_at timestamptz NOT NULL DEFAULT now(),
+  request_count integer NOT NULL DEFAULT 0
+);
+ALTER TABLE public.support_payment_request_limits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.support_payment_request_limits FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.reserve_support_payment_request(p_phone_hash text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_count integer; v_window timestamptz;
+BEGIN
+  INSERT INTO support_payment_request_limits (phone_hash,window_started_at,request_count)
+  VALUES (p_phone_hash,now(),1)
+  ON CONFLICT (phone_hash) DO UPDATE SET
+    request_count=CASE WHEN support_payment_request_limits.window_started_at <= now()-interval '15 minutes'
+      THEN 1 ELSE support_payment_request_limits.request_count+1 END,
+    window_started_at=CASE WHEN support_payment_request_limits.window_started_at <= now()-interval '15 minutes'
+      THEN now() ELSE support_payment_request_limits.window_started_at END
+  RETURNING request_count,window_started_at INTO v_count,v_window;
+  RETURN jsonb_build_object('allowed',v_count <= 3,'retry_at',v_window+interval '15 minutes');
+END $$;
+REVOKE ALL ON FUNCTION public.reserve_support_payment_request(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reserve_support_payment_request(text) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.grant_plan(p_user_id uuid, p_plan_code text, p_period_days integer DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$

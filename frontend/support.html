@@ -147,8 +147,8 @@
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ name, phone, amount }),
       });
-      const result = await response.json();
-      if (!response.ok || !result?.ok) throw new Error(result?.error || 'Could not send the EcoCash prompt.');
+      const result = await readPaymentResponse(response);
+      if (!result.ok) throw new Error(result.error || 'Could not send the EcoCash prompt.');
       sessionStorage.setItem('metupsSupportPaymentId', result.paymentId);
       showMessage(result.instructions || 'Check your phone and enter your EcoCash PIN to approve the payment.', 'success');
       button.textContent = 'Waiting for approval…';
@@ -167,8 +167,7 @@
       await new Promise(resolve => setTimeout(resolve, 5000));
       try {
         const response = await fetch(`/api/payments/support/${encodeURIComponent(paymentId)}`, { cache: 'no-store' });
-        const result = await response.json();
-        if (!response.ok) continue;
+        const result = await readPaymentResponse(response);
         if (result.status === 'paid') {
           sessionStorage.removeItem('metupsSupportPaymentId');
           showMessage('Payment received. Thank you for supporting Metups!', 'success');
@@ -204,6 +203,23 @@
     element.textContent = message;
     element.style.display = 'block';
     element.style.color = type === 'error' ? '#b42318' : type === 'info' ? 'var(--blue)' : 'var(--teal-dark)';
+  }
+
+  async function readPaymentResponse(response) {
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error(`Payment request failed with HTTP ${response.status}.`);
+    }
+
+    if (!response.ok) {
+      throw new Error(result?.error || `Payment request failed with HTTP ${response.status}.`);
+    }
+    if (!result || typeof result !== 'object' || Array.isArray(result)) {
+      throw new Error(`Payment service returned an invalid response (HTTP ${response.status}).`);
+    }
+    return result;
   }
 </script>
 

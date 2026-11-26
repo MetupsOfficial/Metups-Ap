@@ -28,13 +28,13 @@ Existing payments must be backfilled to `provider='paynow'` only after the old r
 
 ## Server boundary
 
-The payment service runs behind the backend Worker on the same-origin `/api/payments/*` route. Browser code never contacts a gateway directly. Public support requests are validated and rate-limited by phone; authenticated purchase flows should validate the Supabase bearer token. The Worker:
+The payment service runs in the backend Worker on the same-origin route `metups.com/api/payments/*`. This lets the support form use relative `/api/payments/*` requests while keeping payment credentials and provider calls in the Worker. Public support requests are validated and rate-limited by phone; authenticated purchase flows should validate the Supabase bearer token. The Worker:
 
 1. Validates request fields, limits repeated EcoCash prompts per phone, and checks there is no pending prompt.
 2. Creates a pending `payments` row through its service-role Supabase client.
 3. Calls Paynow's mobile endpoint with EcoCash method, phone, amount, and a signed result URL. Paynow integration credentials remain on the Worker.
 4. Stores the Paynow reference, poll URL, and initial state in the same payment row.
-5. Returns instructions to the browser, which stays on Metups and polls the Worker status endpoint. The Worker verifies the Paynow response/callback hashes, merchant reference, and amount before marking a payment verified.
+5. Returns instructions to the browser, which stays on Metups and polls the Worker status endpoint. Paynow posts its signed callback to `metups.com/api/payments/paynow/callback`; the Worker verifies the response/callback hashes, merchant reference, and amount before marking a payment verified.
 
 The browser return URL is informational only. The payment is fulfilled only after a signed/verified provider callback or a server-to-server status check confirms the expected reference, amount, currency, and successful status. Fulfillment calls the service-role-only settlement RPC once; repeated callbacks are idempotent.
 

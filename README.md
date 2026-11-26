@@ -6,7 +6,7 @@ Supabase database assets.
 ## What it does
 
 - `frontend/` — static site deployed to Cloudflare Pages (`metups.com`)
-- `backend/` — WhatsApp webhook API deployed to Cloudflare Workers (`api.metups.com`)
+- `backend/` — WhatsApp webhook and payment API deployed to Cloudflare Workers
 - `database/` — Supabase migrations, policies, and Edge Functions
 - Extracts the sender phone and message body
 - Parses basic buyer intent for search requests
@@ -40,6 +40,11 @@ The SEO Pages Function also needs `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and
 `SITE_URL` (`https://metups.com`) as Cloudflare Pages environment variables in
 both Production and Preview. Set the Pages project root to `frontend/` so its
 `functions/` directory is discovered, with `.` as the build output directory.
+The backend Worker owns `metups.com/api/payments/*`, so the support page calls
+the payment endpoints on the same origin and does not need a Pages proxy or a
+separate API hostname. Deploy the Worker after changing its route configuration.
+The backend Worker needs the Paynow and Supabase secrets documented in
+`backend/.dev.vars.example`.
 Before deploying the Function, apply
 [`seo_product_status_rpc.sql`](database/migrations/seo_product_status_rpc.sql)
 in the Supabase SQL Editor; it exposes only active public listing projections,

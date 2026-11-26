@@ -27,3 +27,9 @@ The later schema snapshot supplied by Eugine confirms that profiles has `is_admi
 - Until the embedded provider endpoint and credentials are configured, the subscription RPC rejects card checkout instead of returning a redirect mode. Paynow is used for EcoCash mobile prompts only.
 - Pesepay card checkout is still not live. The Paynow mobile flow uses Worker configuration and adds callback/status handling; apply the database migration and configure the Worker route before taking live requests. Details and official provider references are in [the provider architecture](docs/payment-provider-architecture.md).
 - Redesigned `support.html` around only name, mobile number, and amount. The EcoCash button now starts an on-page PIN prompt through Paynow and waits for the provider result. Card payment remains disabled until Pesepay Embedded Checkout is configured. Removed email, messages, transaction-reference collection, and the misleading success screen.
+
+## Resolve the support payment 405
+
+- The Cloudflare event showed that `POST /api/payments/support` reached the Pages origin and received an empty 405. The configured payment Worker route had been moved to `api.metups.com`, but that hostname has no DNS record, so requests to `metups.com` could not reach the Worker.
+- Route payment endpoints directly through the existing `metups.com` hostname, matching the support page's same-origin requests. The Paynow callback also uses this Worker route.
+- Remove the Pages proxy and separate API-host setting; after deploying the Worker route configuration, the existing browser POST and status polling reach the Worker without an extra DNS dependency.

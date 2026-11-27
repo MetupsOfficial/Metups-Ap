@@ -6,15 +6,15 @@
   <link rel="stylesheet" href="/assets/css/styles.css">
   <script src="/assets/js/runtime-config.js"></script><script src="/assets/js/supabase.min.js"></script>
 </head>
-<body>
+<body style="visibility:hidden">
   <main class="app-shell" style="max-width:720px;margin:auto;padding:24px 16px">
     <a href="/features/products/dashboard.html">← Seller dashboard</a>
     <h1>Seller plans</h1>
-    <p>Plans set your rolling weekly upload allowance and maximum listing price. Your current plan remains free until a paid plan is verified.</p>
+    <p>Plans change your maximum for new listings in a rolling seven-day window. Upgrading does not reset the count: if you have used 10 listings and upgrade to a 12-listing plan, you can post 2 more until older listings roll out of the window.</p>
     <div id="planSummary" class="table-card" style="padding:16px;margin:18px 0">Loading your plan…</div>
     <div id="planCards" style="display:grid;gap:12px"></div>
     <div class="table-card" style="padding:16px;margin-top:16px">
-      <h2>More listing credits</h2><p id="topupText">Top-ups add a block of uploads and expire at the end of next calendar week.</p>
+      <h2>More listing credits</h2><p id="topupText">Top-ups add a block of uploads. Unused credits expire at the same local time seven calendar days after activation.</p>
       <button class="btn btn-primary" id="topupButton">Buy a listing top-up</button>
     </div>
     <div class="table-card" style="padding:16px;margin-top:16px">
@@ -30,31 +30,35 @@
   const user = await checkAuth();
   if (!user) location.href = '/features/auth/login.html';
   const { data: controls } = await supabaseClient.rpc('get_listing_controls', { p_user_id: user.id });
+  if (controls?.premium_plans_enabled !== true) {
+    window.location.replace('/features/products/dashboard.html');
+  } else {
+    document.body.style.visibility = 'visible';
+  }
   if (!controls?.quota) {
     status.textContent = 'Could not load seller plan details.';
   } else {
     const q = controls.quota;
     document.getElementById('planSummary').textContent = `${q.plan_code} plan · ${q.weekly_listing_allowance} new listings per rolling week · $${q.price_cap_usd} price cap · ${q.topup_credits_remaining} top-up credits`;
     const plans = [
-      ['seller','Seller','$2 / month','12 listings / week · $3,000 price cap'],
-      ['pro','Pro','$5 / month','20 listings / week · $6,000 price cap'],
-      ['business','Business','$15 / month','45 listings / week · $15,000 price cap']
+      ['seller','Seller','$2 / 30 days','12 listings / rolling 7 days · $3,000 price cap'],
+      ['pro','Pro','$5 / 30 days','20 listings / rolling 7 days · $6,000 price cap'],
+      ['business','Business','$15 / 30 days','45 listings / rolling 7 days · $15,000 price cap']
     ];
     document.getElementById('planCards').innerHTML = plans.map(([code,name,price,details]) => `<article class="table-card" style="padding:16px"><h2>${name}</h2><strong>${price}</strong><p>${details}</p><button class="btn btn-primary" data-plan="${code}" ${controls.premium_plans_enabled ? '' : 'disabled'}>Choose ${name}</button></article>`).join('');
-    if (!controls.premium_plans_enabled) status.textContent = 'Plan purchases are currently paused by Metups.';
-    document.getElementById('topupText').textContent = `Current plan top-up: ${q.topup_credits_remaining || 0} credits. A purchase adds ${q.topup_block_size} credits for $${Number(q.topup_block_price_usd).toFixed(2)}. Credits expire Sunday at 23:59 Harare time at the end of next calendar week.`;
+    document.getElementById('topupButton').hidden = !controls.listing_limits_enabled;
+    document.getElementById('topupText').textContent = `Current plan top-up: ${q.topup_credits_remaining || 0} credits. A purchase adds ${q.topup_block_size} credits for $${Number(q.topup_block_price_usd).toFixed(2)}. Unused credits expire at the same local time seven calendar days after payment confirmation.`;
     document.getElementById('topupButton').onclick = () => requestPayment('extra_listings', Number(q.topup_block_price_usd), {});
   }
   async function requestPayment(purpose, amount, metadata = {}) {
     status.textContent = 'Creating EcoCash payment request…';
+    status.textContent = 'Preparing secure checkout…';
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const { data, error } = await supabaseClient.rpc('initiate_paid_payment', {
-      p_purpose: purpose, p_method: 'ecocash', p_amount: amount, p_metadata: metadata
+      p_purpose: purpose, p_method: 'ecocash', p_amount: amount, p_metadata: { ...metadata, timezone }
     });
     if (error || !data?.ok) { status.textContent = data?.error || error?.message || 'Could not start payment.'; return; }
-    const reference = prompt(`Send $${Number(amount).toFixed(2)} by EcoCash and enter your transaction reference. Payment ${data.payment_id} will be reviewed before the purchase activates.`);
-    if (!reference?.trim()) { status.textContent = 'Payment request saved. Add the EcoCash reference from this page after you pay.'; return; }
-    const result = await supabaseClient.rpc('confirm_paid_payment_reference', { p_payment_id: data.payment_id, p_reference: reference.trim() });
-    status.textContent = result.data?.ok ? 'Reference received. Purchase activates after admin verification.' : (result.data?.error || result.error?.message || 'Could not save reference.');
+    window.location.href = `/features/payments/checkout.html?payment_id=${encodeURIComponent(data.payment_id)}`;
   }
   document.getElementById('planCards').addEventListener('click', event => {
     const code = event.target?.dataset?.plan;

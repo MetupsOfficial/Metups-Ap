@@ -25,15 +25,15 @@ CREATE TABLE IF NOT EXISTS admin_users (
   -- 2 = Moderator    (flags + listings only)
   -- 3 = Analyst      (read-only analytics)
   is_active     boolean     NOT NULL DEFAULT true,
-  last_login    timestamptz,
+  last_login_at timestamptz,
   created_at    timestamptz DEFAULT now()
 );
 
--- Session tokens — issued on login, expire after 8 hours
-CREATE TABLE IF NOT EXISTS admin_tokens (
+-- Session hashes — the raw token is returned only once to the browser.
+CREATE TABLE IF NOT EXISTS admin_sessions (
   id         uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   admin_id   uuid        NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
-  token      text        NOT NULL UNIQUE DEFAULT encode(gen_random_bytes(32), 'hex'),
+  token_hash text        NOT NULL UNIQUE,
   expires_at timestamptz NOT NULL DEFAULT (now() + interval '8 hours'),
   ip_address text,
   created_at timestamptz DEFAULT now()
@@ -70,7 +70,7 @@ CREATE INDEX IF NOT EXISTS flags_status_idx  ON flags(status);
 CREATE INDEX IF NOT EXISTS flags_product_idx ON flags(product_id);
 
 -- Expire old admin tokens automatically (optional cleanup index)
-CREATE INDEX IF NOT EXISTS admin_tokens_expires_idx ON admin_tokens(expires_at);
+CREATE INDEX IF NOT EXISTS admin_sessions_expires_idx ON admin_sessions(expires_at);
 
 -- ================================================================
 -- ROW LEVEL SECURITY
@@ -78,7 +78,8 @@ CREATE INDEX IF NOT EXISTS admin_tokens_expires_idx ON admin_tokens(expires_at);
 
 -- Admin tables: no direct client access; all reads/writes via SECURITY DEFINER RPCs
 ALTER TABLE admin_users  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE admin_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admin_sessions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON admin_sessions FROM anon, authenticated;
 ALTER TABLE audit_log    ENABLE ROW LEVEL SECURITY;
 
 -- Flags: authenticated users may insert their own flag only; no client SELECT
@@ -96,12 +97,12 @@ CREATE POLICY "flags_insert_auth" ON flags
 CREATE OR REPLACE FUNCTION _admin_check_token(p_token text)
 RETURNS TABLE (admin_id uuid, admin_role smallint, admin_name text)
 LANGUAGE sql SECURITY DEFINER AS $$
-  SELECT au.id, au.role, au.name
-  FROM   admin_tokens t
-  JOIN   admin_users  au ON au.id = t.admin_id
-  WHERE  t.token      = p_token
+  SELECT au.id, au.role::smallint, au.name
+  FROM   admin_sessions t
+  JOIN   admin_users au ON au.id = t.admin_id
+  WHERE  t.token_hash = encode(digest(p_token, 'sha256'), 'hex')
     AND  t.expires_at > now()
-    AND  au.is_active  = true;
+    AND  au.is_active = true;
 $$;
 
 -- ================================================================
@@ -128,11 +129,11 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'Invalid email or password');
   END IF;
 
-  INSERT INTO admin_tokens (admin_id, ip_address)
-  VALUES (v_admin.id, p_ip)
-  RETURNING token INTO v_token;
+  v_token := encode(gen_random_bytes(32), 'hex');
+  INSERT INTO admin_sessions (admin_id, token_hash, ip_address)
+  VALUES (v_admin.id, encode(digest(v_token, 'sha256'), 'hex'), p_ip);
 
-  UPDATE admin_users SET last_login = now() WHERE id = v_admin.id;
+  UPDATE admin_users SET last_login_at = now() WHERE id = v_admin.id;
 
   INSERT INTO audit_log (admin_id, action, ip_address)
   VALUES (v_admin.id, 'login', p_ip);
@@ -178,7 +179,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
 DECLARE v_adm record;
 BEGIN
   SELECT * INTO v_adm FROM _admin_check_token(p_token);
-  DELETE FROM admin_tokens WHERE token = p_token;
+  DELETE FROM admin_sessions WHERE token_hash = encode(digest(p_token, 'sha256'), 'hex');
   IF FOUND THEN
     INSERT INTO audit_log (admin_id, action) VALUES (v_adm.admin_id, 'logout');
   END IF;
@@ -517,7 +518,7 @@ BEGIN
     FROM (
       SELECT
         id, email, name, role, is_active,
-        to_char(last_login,  'DD Mon YYYY HH24:MI') AS last_login_at,
+        to_char(last_login_at,  'DD Mon YYYY HH24:MI') AS last_login_at,
         to_char(created_at,  'DD Mon YYYY')         AS created_at
       FROM admin_users
       ORDER BY role, created_at

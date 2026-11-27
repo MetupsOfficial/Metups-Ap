@@ -14,7 +14,7 @@ import { consumePhoneRateLimit } from './rate-limit-service.js';
 import { runWorkersAIBenchmark, isWorkersAIModel, } from './ai/providers/workersAI';
 import { buildSearchContext, getSeenProductIds, hasSearchCriteriaChanged } from './search-history-service.js';
 import { buildSearchDraft, clearSearchDraft, getSearchDraft, nextSearchClarification, resolveSearchDraftAnswer } from './buyer-conversation-service.js';
-import { createSupportPayment, getSupportPaymentStatus, handlePaynowCallback } from './paynow-support-service';
+import { createSupportPayment, getSupportPaymentStatus, handlePaynowCallback, initiatePaidPaymentPrompt, getPaidPaymentStatus } from './paynow-support-service';
 
 export interface Env {
   ENVIRONMENT?: 'development' | 'production';
@@ -115,6 +115,13 @@ async function routeRequest(
 
   if (url.pathname === '/api/payments/support' && request.method === 'POST') {
     return createSupportPayment(request, env);
+  }
+  if (url.pathname === '/api/payments/checkout' && request.method === 'POST') {
+    return initiatePaidPaymentPrompt(request, env);
+  }
+  const paidCheckout = url.pathname.match(/^\/api\/payments\/checkout\/([0-9a-f-]{36})$/i);
+  if (paidCheckout && request.method === 'GET') {
+    return getPaidPaymentStatus(paidCheckout[1], request, env);
   }
   const supportPaymentStatus = url.pathname.match(/^\/api\/payments\/support\/([0-9a-f-]{36})$/i);
   if (supportPaymentStatus && request.method === 'GET') {

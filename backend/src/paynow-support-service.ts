@@ -8,6 +8,9 @@ type PaymentRow = {
   status: string;
   provider_poll_url: string | null;
   provider_status: string | null;
+  purpose?: string;
+  user_id?: string | null;
+  metadata?: Record<string, unknown>;
 };
 
 type Env = {
@@ -67,7 +70,7 @@ export async function createSupportPayment(request: Request, env: Env): Promise<
   const merchantReference = `SUP-${id}`;
   const publicUrl = (env.METUPS_PUBLIC_URL || 'https://metups.com').replace(/\/+$/, '');
   const callbackUrl = `${publicUrl}/api/payments/paynow/callback`;
-  const returnUrl = `${publicUrl}/support.html?payment=complete`;
+  const returnUrl = `${publicUrl}/features/payments/checkout.html?purpose=support_tip&payment_id=${encodeURIComponent(id)}`;
   const { data: row, error: insertError } = await supabase.from('payments').insert({
     id,
     name,
@@ -148,13 +151,114 @@ export async function getSupportPaymentStatus(paymentId: string, env: Env): Prom
       }
       await updateFromPaynow(supabase, row, result.status, result.paynowreference);
       const finalStatus = normalizePaynowStatus(result.status);
-      return json({ ok: true, status: finalStatus });
+      return json({ ok: true, status: finalStatus, amount: row.amount });
     } catch {
       // A temporary poll error must not be treated as a failed payment.
     }
   }
 
-  return json({ ok: true, status: row.status === 'verified' ? 'paid' : row.status === 'rejected' ? 'failed' : 'pending' });
+  return json({ ok: true, amount: row.amount, status: row.status === 'verified' ? 'paid' : row.status === 'rejected' ? 'failed' : 'pending' });
+}
+
+export async function initiatePaidPaymentPrompt(request: Request, env: Env): Promise<Response> {
+  if (!env.PAYNOW_INTEGRATION_ID || !env.PAYNOW_INTEGRATION_KEY || !env.PAYNOW_AUTH_EMAIL) {
+    return json({ error: 'Paynow mobile checkout is not configured.' }, 503);
+  }
+  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+  if (!token) return json({ error: 'Sign in to continue.' }, 401);
+  let input: Record<string, unknown>;
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return json({ error: 'Invalid request.' }, 400);
+    input = parsed as Record<string, unknown>;
+  } catch { return json({ error: 'Invalid request.' }, 400); }
+
+  const paymentId = typeof input.paymentId === 'string' ? input.paymentId : '';
+  const phone = normalizeEcoCashPhone(input.phone);
+  if (!/^[0-9a-f-]{36}$/i.test(paymentId)) return json({ error: 'Payment was not found.' }, 404);
+  if (!phone) return json({ error: 'Enter a valid EcoCash number starting with 077 or 078.' }, 400);
+  const timezone = validTimezone(input.timezone);
+  const supabase = createAdminClient(env);
+  const { data: authData, error: authError } = await supabase.auth.getUser(token);
+  if (authError || !authData.user) return json({ error: 'Your session expired. Sign in again.' }, 401);
+
+  const { data: row, error } = await supabase.from('payments')
+    .select('id,user_id,name,amount,reference,status,purpose,metadata,provider,provider_status')
+    .eq('id', paymentId).eq('user_id', authData.user.id).maybeSingle();
+  if (error || !row) return json({ error: 'Payment was not found.' }, 404);
+  if (row.status !== 'pending') return json({ error: 'This payment is no longer pending.' }, 409);
+  if (row.provider === 'paynow' && row.provider_status !== 'initiation_failed') {
+    return json({ error: 'A Paynow request has already been started for this purchase.' }, 409);
+  }
+  if (!['plan_purchase','extra_listings','verified_badge','featured_listing'].includes(row.purpose)) {
+    return json({ error: 'Unsupported payment purpose.' }, 400);
+  }
+
+  const reference = row.reference || `MET-${paymentId}`;
+  const meta = { ...(row.metadata || {}), timezone };
+  const { data: claimed, error: reserveError } = await supabase.from('payments').update({
+    name: row.name || authData.user.user_metadata?.full_name || authData.user.email || 'Metups seller',
+    phone, reference, provider: 'paynow', provider_status: 'initiating', metadata: meta,
+  }).eq('id', paymentId).eq('user_id', authData.user.id).eq('status', 'pending').is('provider', null).select('id').maybeSingle();
+  if (reserveError) return json({ error: 'Could not prepare this payment.' }, 502);
+  if (!claimed) return json({ error: 'A payment prompt has already been started for this purchase.' }, 409);
+
+  return startPaynowPrompt({ id: row.id, reference, amount: Number(row.amount), phone,
+    purpose: row.purpose, name: row.name || 'Metups seller' }, env, supabase, input.embedded === true);
+}
+
+export async function getPaidPaymentStatus(paymentId: string, request: Request, env: Env): Promise<Response> {
+  if (!/^[0-9a-f-]{36}$/i.test(paymentId)) return json({ error: 'Payment not found.' }, 404);
+  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+  if (!token) return json({ error: 'Sign in to continue.' }, 401);
+  const supabase = createAdminClient(env);
+  const { data: authData, error: authError } = await supabase.auth.getUser(token);
+  if (authError || !authData.user) return json({ error: 'Your session expired. Sign in again.' }, 401);
+  const { data: row, error } = await supabase.from('payments')
+    .select('id,user_id,reference,amount,phone,status,purpose,metadata,provider_poll_url,provider_status')
+    .eq('id', paymentId).eq('user_id', authData.user.id).maybeSingle() as { data: PaymentRow | null; error: unknown };
+  if (error || !row || row.purpose === 'support_tip') return json({ error: 'Payment not found.' }, 404);
+  if (row.status === 'pending' && row.provider_poll_url && env.PAYNOW_INTEGRATION_KEY) {
+    try {
+      const result = await pollPaynow(row.provider_poll_url, env.PAYNOW_INTEGRATION_KEY);
+      if (result.reference !== row.reference || toCents(result.amount) !== toCents(row.amount)) {
+        return json({ error: 'Payment status could not be verified.' }, 502);
+      }
+      await updateFromPaynow(supabase, row, result.status, result.paynowreference);
+      const refreshed = await supabase.from('payments').select('status,metadata').eq('id', paymentId).maybeSingle();
+      row.status = refreshed.data?.status || row.status;
+      row.metadata = refreshed.data?.metadata || row.metadata;
+    } catch { /* Temporary poll failures leave the payment pending. */ }
+  }
+  return json({ ok: true, status: row.status === 'verified' ? 'paid' : row.status === 'rejected' ? 'failed' : 'pending',
+    payment: { id: row.id, purpose: row.purpose, amount: row.amount, metadata: row.metadata || {}, provider_status: row.provider_status } });
+}
+
+async function startPaynowPrompt(row: { id: string; reference: string; amount: number; phone: string; purpose: string; name: string }, env: Env, supabase: any, embedded = false): Promise<Response> {
+  const publicUrl = (env.METUPS_PUBLIC_URL || 'https://metups.com').replace(/\/+$/, '');
+  try {
+    const result = await initiatePaynowMobile({
+      integrationId: env.PAYNOW_INTEGRATION_ID!, integrationKey: env.PAYNOW_INTEGRATION_KEY!,
+      authEmail: env.PAYNOW_AUTH_EMAIL!, reference: row.reference, amount: row.amount,
+      phone: row.phone, additionalInfo: `Metups ${row.purpose.replace(/_/g, ' ')}`,
+      resultUrl: `${publicUrl}/api/payments/paynow/callback`,
+      returnUrl: `${publicUrl}/features/payments/checkout.html?payment_id=${encodeURIComponent(row.id)}${embedded ? '&embedded=1' : ''}`,
+    });
+    await supabase.from('payments').update({ provider_status: result.status || 'pending',
+      provider_reference: result.paynowreference || null, provider_poll_url: result.pollurl,
+      reference_number: result.paynowreference || null, paynow_poll_url: result.pollurl }).eq('id', row.id).eq('status','pending');
+    return json({ ok: true, paymentId: row.id,
+      instructions: result.instructions || 'Check your phone and enter your EcoCash PIN to approve the payment.',
+      status: normalizePaynowStatus(result.status) });
+  } catch (error) {
+    if (error instanceof PaynowRejectedError) {
+      await supabase.from('payments').update({ status: 'rejected', provider_status: 'initiation_failed' }).eq('id', row.id);
+      return json({ error: error.message }, 502);
+    }
+    await supabase.from('payments').update({ provider_status: 'initiation_uncertain' }).eq('id', row.id);
+    return json({ ok: true, paymentId: row.id,
+      instructions: 'Check your phone for the EcoCash PIN prompt before trying again.', status: 'pending' });
+  }
 }
 
 export async function handlePaynowCallback(request: Request, env: Env): Promise<Response> {
@@ -168,8 +272,8 @@ export async function handlePaynowCallback(request: Request, env: Env): Promise<
   if (!reference || !Number.isFinite(amount)) return new Response('Invalid payment data', { status: 400 });
   const supabase = createAdminClient(env);
   const { data: row, error } = await supabase.from('payments')
-    .select('id,reference,amount,phone,status,provider_poll_url,provider_status')
-    .eq('reference', reference).eq('purpose', 'support_tip').maybeSingle() as { data: PaymentRow | null; error: unknown };
+    .select('id,reference,amount,phone,status,purpose,provider_poll_url,provider_status')
+    .eq('reference', reference).maybeSingle() as { data: PaymentRow | null; error: unknown };
   if (error || !row || toCents(row.amount) !== toCents(amount)) return new Response('Payment not found', { status: 404 });
 
   await updateFromPaynow(supabase, row, values.get('status') || '', values.get('paynowreference'));
@@ -259,6 +363,16 @@ async function hmacPhone(phone: string, secret: string): Promise<string> {
 async function updateFromPaynow(supabase: any, row: PaymentRow, providerStatus: string, providerReference?: string | null): Promise<void> {
   const normalized = providerStatus.trim().toLowerCase();
   const status = normalized === 'paid' ? 'verified' : ['cancelled', 'canceled', 'failed', 'refunded'].includes(normalized) ? 'rejected' : 'pending';
+  if (status === 'verified' && row.purpose && row.purpose !== 'support_tip') {
+    const { data, error } = await supabase.rpc('settle_paid_payment', {
+      p_payment_id: row.id, p_reference: providerReference || row.reference,
+    });
+    if (error || !data?.ok) throw new Error(data?.error || 'Could not apply the paid purchase.');
+    await supabase.from('payments').update({ provider_status: providerStatus,
+      provider_reference: providerReference || null, reference_number: providerReference || null,
+      paynow_poll_url: row.provider_poll_url }).eq('id', row.id);
+    return;
+  }
   const { error } = await supabase.from('payments').update({
     status,
     provider_status: providerStatus,
@@ -285,6 +399,11 @@ function normalizeEcoCashPhone(value: unknown): string | null {
   let digits = value.replace(/\D/g, '');
   if (digits.startsWith('263')) digits = `0${digits.slice(3)}`;
   return /^07[78]\d{7}$/.test(digits) ? digits : null;
+}
+
+function validTimezone(value: unknown): string {
+  if (typeof value !== 'string' || value.length > 80) return 'UTC';
+  try { new Intl.DateTimeFormat('en', { timeZone: value }); return value; } catch { return 'UTC'; }
 }
 
 function createAdminClient(env: Env): any {

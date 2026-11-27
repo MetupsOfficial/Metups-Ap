@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#102b46">
+  <title>Secure checkout | Metups</title>
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <style>
+    :root{--checkout-ink:#102b46;--checkout-muted:#65768a;--checkout-accent:#27bda9;--checkout-line:#e1e8ef}
+    html,body{height:100%;min-height:100%;margin:0;overflow:hidden;background:#f2f6fa;color:var(--checkout-ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+    .checkout-shell{height:100svh;min-height:480px;display:grid;grid-template-rows:58px 1fr 30px;max-width:760px;margin:0 auto;padding:0 22px;box-sizing:border-box}
+    .checkout-nav{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--checkout-line)}
+    .checkout-brand{display:flex;align-items:center;gap:9px;font-weight:850;letter-spacing:-.02em;text-decoration:none;color:var(--checkout-ink)}
+    .checkout-brand img{width:30px;height:30px;object-fit:contain}
+    .secure-label{display:flex;align-items:center;gap:6px;color:var(--checkout-muted);font-size:.76rem;font-weight:700}
+    .checkout-main{display:grid;place-items:center;padding:18px 0;min-height:0}
+    .checkout-card{width:min(100%,460px);background:#fff;border:1px solid var(--checkout-line);border-radius:22px;padding:clamp(20px,4vh,34px);box-sizing:border-box;box-shadow:0 20px 55px rgba(16,43,70,.09)}
+    .merchant-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#e5f8f5;color:#148b7b;font-size:1.1rem;margin-bottom:14px}
+    .eyebrow{margin:0 0 5px;color:#168b7c;text-transform:uppercase;font-size:.69rem;font-weight:850;letter-spacing:.12em}
+    h1{font-size:clamp(1.35rem,3.4vh,1.75rem);line-height:1.15;letter-spacing:-.04em;margin:0 0 7px}
+    .subtitle{color:var(--checkout-muted);font-size:.86rem;line-height:1.45;margin:0 0 18px}
+    .amount-box{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;margin-bottom:18px;background:#f6f9fb;border:1px solid #edf1f5;border-radius:13px}
+    .amount-box span{color:var(--checkout-muted);font-size:.78rem;font-weight:650}
+    .amount-box strong{font-size:1.3rem;letter-spacing:-.03em}
+    .field{margin:12px 0}
+    .field label{display:block;margin-bottom:6px;font-size:.76rem;font-weight:750}
+    .field input{display:block;width:100%;height:46px;box-sizing:border-box;border:1px solid #d7e0e8;border-radius:11px;background:#fff;padding:0 12px;color:var(--checkout-ink);font:inherit;font-size:.9rem;outline:none}
+    .field input:focus{border-color:#25bba8;box-shadow:0 0 0 3px rgba(39,189,169,.13)}
+    .paynow-choice{display:flex;align-items:center;gap:11px;border:1px solid #dce7e9;border-radius:12px;padding:11px 12px;margin:14px 0 12px}
+    .paynow-icon{width:35px;height:35px;border-radius:10px;display:grid;place-items:center;color:#117568;background:#e6f8f5;font-weight:900}
+    .paynow-choice strong{font-size:.84rem}.paynow-choice small{display:block;color:var(--checkout-muted);font-size:.7rem;margin-top:2px}
+    .card-coming-soon{display:flex;align-items:center;justify-content:space-between;border:1px solid #edf1f5;border-radius:11px;padding:9px 12px;margin:0 0 12px;color:#8592a1;font-size:.75rem;font-weight:700}
+    .card-coming-soon span:last-child{font-size:.64rem;text-transform:uppercase;letter-spacing:.06em}
+    .checkout-button{width:100%;height:48px;border:0;border-radius:12px;background:var(--checkout-ink);color:#fff;font:inherit;font-weight:800;font-size:.88rem;cursor:pointer;transition:transform .15s,background .15s}
+    .checkout-button:hover{background:#194467;transform:translateY(-1px)}.checkout-button:disabled{opacity:.58;cursor:wait;transform:none}
+    .cancel-button{display:block;margin:10px auto 0;border:0;background:transparent;color:var(--checkout-muted);font:inherit;font-size:.76rem;font-weight:700;cursor:pointer;padding:7px}
+    .status{min-height:18px;margin:9px 0 0;font-size:.76rem;line-height:1.4;text-align:center;color:var(--checkout-muted)}
+    .status.error{color:#b42318}.status.success{color:#148b7b}
+    .checkout-footer{display:flex;align-items:center;justify-content:center;color:#77879a;font-size:.68rem;text-align:center}
+    .hidden{display:none!important}
+    @media(max-height:620px){.checkout-shell{grid-template-rows:48px 1fr 22px;padding:0 14px}.checkout-card{padding:17px 19px;border-radius:17px}.merchant-mark{width:34px;height:34px;margin-bottom:8px}.subtitle{margin-bottom:10px}.amount-box{margin-bottom:10px;padding:9px 12px}.field{margin:8px 0}.field input{height:41px}.paynow-choice{padding:8px 10px;margin:9px 0}.checkout-button{height:43px}}
+    @media(max-height:560px){.checkout-shell{grid-template-rows:40px 1fr 18px;padding:0 10px}.checkout-card{padding:12px 15px}.merchant-mark,.subtitle,.checkout-footer{display:none}.eyebrow{font-size:.62rem}h1{font-size:1.22rem;margin-bottom:5px}.amount-box{padding:7px 10px;margin-bottom:7px}.field{margin:5px 0}.field label{font-size:.7rem;margin-bottom:3px}.field input{height:36px}.paynow-choice{padding:6px 9px;margin:6px 0}.paynow-icon{width:30px;height:30px}.card-coming-soon{padding:6px 9px;margin-bottom:6px}.checkout-button{height:39px}.cancel-button{margin:3px auto 0;padding:4px}.status{min-height:14px;margin:5px 0 0;font-size:.7rem}}
+    @media(max-width:390px){.checkout-shell{padding:0 10px}.checkout-card{padding:18px 16px}}
+  </style>
+  <script src="/assets/js/runtime-config.js"></script><script src="/assets/js/supabase.min.js"></script>
+</head>
+<body>
+<div class="checkout-shell">
+  <header class="checkout-nav"><a class="checkout-brand" href="/"><img src="/assets/icons/Metups_logo-192.png" alt=""><span>Metups</span></a><span class="secure-label">▣ Secure checkout</span></header>
+  <main class="checkout-main">
+    <section class="checkout-card" aria-labelledby="checkoutTitle">
+      <div class="merchant-mark" aria-hidden="true">M</div>
+      <p class="eyebrow" id="checkoutEyebrow">Metups payment</p>
+      <h1 id="checkoutTitle">Complete your payment</h1>
+      <p class="subtitle" id="checkoutSubtitle">A secure EcoCash approval prompt will be sent to your phone.</p>
+      <div class="amount-box"><span id="amountLabel">Amount due</span><strong id="amountValue">—</strong></div>
+      <div id="supportFields" class="hidden">
+        <div class="field"><label for="payerName">Name</label><input id="payerName" autocomplete="name" maxlength="100" placeholder="Your name"></div>
+        <div class="field"><label for="supportAmount">Contribution amount (USD)</label><input id="supportAmount" type="number" min="0.50" max="10000" step="0.50" value="2.00"></div>
+      </div>
+      <div class="field"><label for="payerPhone">EcoCash mobile number</label><input id="payerPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="077 123 4567"></div>
+      <div class="paynow-choice"><span class="paynow-icon">P</span><span><strong>Paynow · EcoCash</strong><small>Approve the request with your PIN on your phone</small></span></div>
+      <div class="card-coming-soon" aria-disabled="true"><span>Pay with card</span><span>Available soon</span></div>
+      <button class="checkout-button" id="payButton" type="button">Send secure PIN prompt</button>
+      <button class="cancel-button" id="cancelButton" type="button">Cancel and return</button>
+      <p class="status" id="checkoutStatus" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <footer class="checkout-footer">Your EcoCash PIN is entered on your phone and is never shared with Metups.</footer>
+</div>
+<script type="module">
+  import { supabaseClient } from '/assets/js/supabase.js';
+  const params = new URLSearchParams(location.search);
+  const paymentId = params.get('payment_id');
+  const isSupport = params.get('purpose') === 'support_tip' || params.get('support') === '1';
+  const embedded = params.get('embedded') === '1';
+  const $ = id => document.getElementById(id);
+  const button = $('payButton'), cancel = $('cancelButton'), status = $('checkoutStatus');
+  let paymentAmount = Number(params.get('amount')) || 0;
+  let paymentPurpose = isSupport ? 'support_tip' : '';
+  let paymentMetadata = {};
+  let sentPaymentId = '';
+  let paymentComplete = false;
+  if (isSupport) {
+    $('checkoutEyebrow').textContent = 'Support Metups';
+    $('checkoutTitle').textContent = 'Make a contribution';
+    $('checkoutSubtitle').textContent = 'Choose an amount and approve it securely with EcoCash.';
+    paymentAmount = 2;
+    $('amountLabel').textContent = 'Your contribution';
+    $('amountValue').textContent = '$2.00';
+    if (paymentId) resumeSupportPayment();
+    else {
+      $('supportFields').classList.remove('hidden');
+      $('supportAmount').addEventListener('input', () => {
+        paymentAmount = Number($('supportAmount').value);
+        $('amountValue').textContent = Number.isFinite(paymentAmount) ? `$${paymentAmount.toFixed(2)}` : '—';
+      });
+    }
+  } else if (paymentId) {
+    loadPayment();
+  } else {
+    fail('This payment link is incomplete. Return to the previous page and try again.');
+  }
+
+  $('payerPhone').addEventListener('input', () => localStorage.setItem('metups_checkout_phone', $('payerPhone').value));
+  $('payerPhone').value = localStorage.getItem('metups_checkout_phone') || '';
+  button.addEventListener('click', startPayment);
+  cancel.addEventListener('click', () => {
+    if (paymentComplete) { location.href = isSupport ? '/' : '/features/products/dashboard.html'; return; }
+    if (sentPaymentId && !confirm('A PIN prompt already sent cannot be withdrawn. If you approve it, the purchase will still complete. Cancel checkout and return?')) return;
+    sessionStorage.removeItem('metupsActivePaymentId');
+    sentPaymentId = '';
+    finish('cancelled');
+    if (!embedded) location.href = isSupport ? '/' : '/features/products/dashboard.html';
+  });
+
+  async function loadPayment() {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) return fail('Please sign in again, then restart this purchase.');
+    const response = await fetch(`/api/payments/checkout/${encodeURIComponent(paymentId)}`, {
+      headers: { authorization: `Bearer ${session.access_token}` }, cache: 'no-store'
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.payment) return fail(result.error || 'Could not load this payment.');
+    paymentPurpose = result.payment.purpose;
+    paymentAmount = Number(result.payment.amount);
+    paymentMetadata = result.payment.metadata || {};
+    $('checkoutEyebrow').textContent = purposeTitle(paymentPurpose);
+    $('checkoutTitle').textContent = titleFor(paymentPurpose, paymentMetadata);
+    $('checkoutSubtitle').textContent = subtitleFor(paymentPurpose, paymentMetadata);
+    $('amountLabel').textContent = 'Amount due';
+    $('amountValue').textContent = `$${paymentAmount.toFixed(2)}`;
+    if (result.status === 'paid') return finish('paid', result);
+    if (result.status === 'failed') return fail('This payment was not completed. Return and start again.');
+    if (result.payment.provider_status && result.payment.provider_status !== 'initiating_failed') {
+      sentPaymentId = paymentId;
+      button.textContent = 'PIN prompt sent · Check your phone';
+      button.disabled = true;
+      setStatus('Waiting for your EcoCash approval…');
+      poll();
+    }
+  }
+
+  async function resumeSupportPayment() {
+    $('supportFields').classList.add('hidden');
+    $('checkoutTitle').textContent = 'Confirming your contribution';
+    $('checkoutSubtitle').textContent = 'We are checking the Paynow result for this payment.';
+    try {
+      const response = await fetch(`/api/payments/support/${encodeURIComponent(paymentId)}`, { cache:'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not check this payment.');
+      paymentAmount = Number(result.amount || 0);
+      $('amountValue').textContent = `$${paymentAmount.toFixed(2)}`;
+      if (result.status === 'paid') return finish('paid', result);
+      if (result.status === 'failed') { button.disabled = true; button.textContent = 'Payment not completed'; return fail('This payment was not completed.'); }
+      sentPaymentId = paymentId;
+      button.disabled = true;
+      button.textContent = 'PIN prompt sent · Check your phone';
+      setStatus('Waiting for your EcoCash approval…');
+      poll();
+    } catch { fail('Could not check this payment. Please return to Metups and try again.'); }
+  }
+
+  async function startPayment() {
+    const phone = $('payerPhone').value.trim();
+    if (!phone) return fail('Enter the EcoCash mobile number to receive the PIN prompt.');
+    button.disabled = true;
+    button.textContent = 'Starting secure payment…';
+    status.className = 'status';
+    try {
+      let response;
+      if (isSupport) {
+        const name = $('payerName').value.trim();
+        if (!name) throw new Error('Enter your name to continue.');
+        response = await fetch('/api/payments/support', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name, phone, amount: paymentAmount })
+        });
+      } else {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (!session?.access_token) throw new Error('Please sign in again, then restart this purchase.');
+        response = await fetch('/api/payments/checkout', {
+          method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
+          body: JSON.stringify({ paymentId, phone, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', embedded })
+        });
+      }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Could not start the payment.');
+      sentPaymentId = result.paymentId;
+      sessionStorage.setItem('metupsActivePaymentId', sentPaymentId);
+      button.textContent = 'PIN prompt sent · Check your phone';
+      setStatus(result.instructions || 'Approve the request on your phone. Waiting for confirmation…');
+      poll();
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = 'Send secure PIN prompt';
+      fail(error.message || 'Could not start the payment.');
+    }
+  }
+
+  async function poll() {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    const deadline = Date.now() + 5 * 60 * 1000;
+    while (sentPaymentId && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      try {
+        const url = isSupport ? `/api/payments/support/${encodeURIComponent(sentPaymentId)}` : `/api/payments/checkout/${encodeURIComponent(sentPaymentId)}`;
+        const response = await fetch(url, { cache: 'no-store', headers: session?.access_token ? { authorization: `Bearer ${session.access_token}` } : {} });
+        const result = await response.json();
+        if (result.status === 'paid') { sessionStorage.removeItem('metupsActivePaymentId'); return finish('paid', result); }
+        if (result.status === 'failed') { sessionStorage.removeItem('metupsActivePaymentId'); button.disabled = false; button.textContent = 'Try payment again'; return fail('Payment was not approved. You can return and try again.'); }
+      } catch { /* Keep polling through a temporary network problem. */ }
+    }
+    if (sentPaymentId) setStatus('Still waiting for Paynow. You can keep this page open or cancel and return.');
+  }
+
+  function finish(state, result = {}) {
+    if (state === 'paid') {
+      paymentComplete = true;
+      sentPaymentId = '';
+      $('checkoutTitle').textContent = isSupport ? 'Thank you for your support' : 'Payment confirmed';
+      $('checkoutSubtitle').textContent = isSupport ? 'Your contribution has been received.' : 'Your purchase is now active.';
+      button.textContent = 'Payment complete'; button.disabled = true; cancel.classList.remove('hidden'); cancel.textContent = 'Return to your dashboard';
+      setStatus('Payment confirmed securely by Paynow.', 'success');
+      if (embedded) cancel.classList.add('hidden');
+    }
+    if (embedded) parent.postMessage({ type: 'metups-payment-result', state, paymentId: paymentId || sentPaymentId, result }, location.origin);
+    else if (state === 'paid' && isSupport) setTimeout(() => { location.href = '/support.html?complete=1'; }, 1600);
+  }
+  function fail(message) { setStatus(message, 'error'); }
+  function setStatus(message, kind = '') { status.textContent = message; status.className = `status ${kind}`.trim(); }
+  function purposeTitle(purpose) { return ({ plan_purchase:'Seller plan', extra_listings:'Listing top-up', verified_badge:'Seller verification', featured_listing:'Listing promotion' })[purpose] || 'Metups payment'; }
+  function titleFor(purpose, meta) { return purpose === 'plan_purchase' ? `${capitalize(meta.plan_code)} plan` : purpose === 'extra_listings' ? 'More listing credits' : purpose === 'verified_badge' ? 'Verified seller badge' : purpose === 'featured_listing' ? 'Promote your listing' : 'Complete your payment'; }
+  function subtitleFor(purpose, meta) { return purpose === 'featured_listing' ? `${meta.duration_days || ''}-day promotion${meta.listing_draft?.title ? ` for ${meta.listing_draft.title}` : ''}.` : 'Approve the secure EcoCash request on your phone. Your payment is confirmed by Paynow.'; }
+  function capitalize(value = '') { return value.charAt(0).toUpperCase() + value.slice(1); }
+</script>
+</body>
+</html>

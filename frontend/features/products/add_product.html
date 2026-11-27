@@ -125,10 +125,10 @@
 
     <div id="listingPlanNotice" style="display:none;margin:4px 0 14px;padding:12px;border-radius:10px;background:var(--teal-light);font-size:.82rem"></div>
 
-    <div class="form-group" id="featureListingOption" style="padding:12px;border:1px solid var(--border);border-radius:12px">
-      <strong>Feature this listing</strong>
-      <p style="font-size:.78rem;color:var(--text-muted);margin:4px 0 8px">Optional paid promotion, available on every plan.</p>
-      <select id="featureDuration" class="input-field">
+    <div class="form-group" id="featureListingOption" hidden style="padding:12px;border:1px solid var(--border);border-radius:12px">
+      <label style="display:flex;align-items:center;gap:9px"><input type="checkbox" id="featureListing"> Promote this listing</label>
+      <p style="font-size:.78rem;color:var(--text-muted);margin:4px 0 8px">Your listing is published only after the payment is confirmed.</p>
+      <select id="featureDuration" class="input-field" disabled>
         <option value="">No promotion</option>
         <option value="7">7 days — $0.50</option>
         <option value="30">30 days — $1.50</option>
@@ -197,6 +197,25 @@
     <div id="formMessage"></div>
 
   </form>
+
+  <dialog id="listingLimitDialog" style="width:min(520px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto;border:0;border-radius:20px;padding:22px;box-shadow:0 24px 80px #102b4640">
+    <h2 style="margin:0 0 6px">You’ve reached your listing limit</h2>
+    <p id="listingLimitExplanation" style="font-size:.86rem;line-height:1.5;color:var(--text-muted);margin:0 0 12px"></p>
+    <div id="upgradeChoices"></div>
+    <div style="display:flex;align-items:center;gap:12px;margin:14px 0;color:#92a0ae;font-weight:900"><span style="height:1px;background:var(--border);flex:1"></span><span style="font-size:1.15rem;letter-spacing:.12em">OR</span><span style="height:1px;background:var(--border);flex:1"></span></div>
+    <div class="table-card" style="padding:13px">
+      <strong id="topupChoiceTitle">Add more listings</strong>
+      <p id="topupChoiceDescription" style="font-size:.8rem;color:var(--text-muted);margin:5px 0 10px"></p>
+      <button type="button" class="btn btn-outline" id="topupChoiceButton">Top up</button>
+    </div>
+    <button type="button" class="btn btn-outline" style="width:100%;margin-top:12px" id="dismissLimitDialog">Not now</button>
+  </dialog>
+
+  <div id="paymentOverlay" hidden style="position:fixed;inset:0;z-index:5000;background:rgba(10,25,42,.68);display:grid;place-items:center;padding:10px">
+    <div style="width:min(560px,100%);height:min(740px,calc(100dvh - 20px));background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 28px 90px #06162766">
+      <iframe id="paymentFrame" title="Secure Metups payment" style="width:100%;height:100%;border:0" allow="payment"></iframe>
+    </div>
+  </div>
 
   <!-- Sticky submit button -->
   <div class="detail-cta-bar">
@@ -271,6 +290,7 @@
   let removedImages  = [];   // images user deletes
   let currentTags    = [];   // tag chips array (strings)
   let mainImageIndex = 0;    // index of the main/cover image (0-based)
+  let checkoutResolver = null;
   const taxonomy = window.MetupsProductTaxonomy || [];
   const itemTypeCategory = window.MetupsItemTypeCategory || {};
 
@@ -370,7 +390,11 @@
     if (!currentUser) { window.location.href = '../auth/login.html'; return; }
     const { data: controls } = await supabaseClient.rpc('get_listing_controls', { p_user_id: currentUser.id });
     listingControls = controls || null;
-    if (listingControls?.quota) {
+    document.getElementById('featureListingOption').hidden = listingControls?.premium_plans_enabled !== true;
+    document.getElementById('featureListing').addEventListener('change', event => {
+      document.getElementById('featureDuration').disabled = !event.target.checked;
+    });
+    if (listingControls?.quota && listingControls.premium_plans_enabled === true) {
       const quota = listingControls.quota;
       const notice = document.getElementById('listingPlanNotice');
       notice.style.display = 'block';
@@ -379,8 +403,23 @@
       if (listingControls.price_cap_enabled) quotaParts.push(`maximum price $${quota.price_cap_usd}`);
       notice.textContent = quotaParts.length
         ? `${quota.plan_code} plan: ${quotaParts.join('; ')}.`
-        : 'Listing limits and price caps are currently off.';
+        : '';
     }
+    document.getElementById('dismissLimitDialog').addEventListener('click', () => document.getElementById('listingLimitDialog').close());
+    document.getElementById('topupChoiceButton').addEventListener('click', () => purchaseFromLimit('extra_listings'));
+    document.getElementById('upgradeChoices').addEventListener('click', event => {
+      const code = event.target?.dataset?.upgradePlan;
+      const plan = { seller:2, pro:5, business:15 };
+      if (code && plan[code]) purchaseFromLimit('plan_purchase', plan[code], { plan_code:code });
+    });
+    document.getElementById('paymentFrame').addEventListener('load', () => {});
+    window.addEventListener('message', async event => {
+      if (event.origin !== window.location.origin || event.data?.type !== 'metups-payment-result') return;
+      document.getElementById('paymentOverlay').hidden = true;
+      const resolver = checkoutResolver;
+      checkoutResolver = null;
+      resolver?.(event.data);
+    });
 
     async function autoDetectLocation() {
       try {
@@ -671,6 +710,69 @@
     document.getElementById('uploadStatus').textContent = '';
   }
 
+  function openPaymentCheckout(paymentId) {
+    return new Promise(resolve => {
+      checkoutResolver = resolve;
+      document.getElementById('paymentFrame').src = `/features/payments/checkout.html?payment_id=${encodeURIComponent(paymentId)}&embedded=1`;
+      document.getElementById('paymentOverlay').hidden = false;
+    });
+  }
+
+  async function createPaymentIntent(purpose, amount, metadata = {}) {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const { data, error } = await supabaseClient.rpc('initiate_paid_payment', {
+      p_purpose:purpose, p_method:'ecocash', p_amount:amount, p_metadata:{ ...metadata, timezone }
+    });
+    if (error || !data?.ok) throw new Error(data?.error || error?.message || 'Could not prepare payment.');
+    return data.payment_id;
+  }
+
+  async function refreshListingControls() {
+    const { data } = await supabaseClient.rpc('get_listing_controls', { p_user_id:currentUser.id });
+    if (data) listingControls = data;
+  }
+
+  async function purchaseFromLimit(purpose, amount, metadata = {}) {
+    const choiceDialog = document.getElementById('listingLimitDialog');
+    try {
+      choiceDialog.close();
+      if (purpose === 'extra_listings') amount = Number(listingControls?.quota?.topup_block_price_usd || 1.5);
+      const paymentId = await createPaymentIntent(purpose, amount, metadata);
+      const result = await openPaymentCheckout(paymentId);
+      if (result?.state !== 'paid') return;
+      await refreshListingControls();
+      showMsg(document.getElementById('formMessage'), 'Payment confirmed. Continuing your listing…', 'success');
+      await window.submitForm();
+    } catch (error) {
+      showMsg(document.getElementById('formMessage'), error.message || 'Could not start payment.', 'error');
+    }
+  }
+
+  function showListingLimitDialog(used, allowance) {
+    if (listingControls?.premium_plans_enabled !== true) {
+      showMsg(document.getElementById('formMessage'), 'You cannot add another listing right now. Please try again later.', 'error');
+      return;
+    }
+    const q = listingControls.quota || {};
+    const plans = [
+      { code:'seller', name:'Seller', price:2, count:12, cap:3000 },
+      { code:'pro', name:'Pro', price:5, count:20, cap:6000 },
+      { code:'business', name:'Business', price:15, count:45, cap:15000 },
+    ].filter(plan => plan.count > Number(q.weekly_listing_allowance || 0));
+    document.getElementById('listingLimitExplanation').textContent =
+      `You have used ${used} listings in the last 7 days (current maximum ${allowance}). Upgrading raises the maximum; it does not reset the ${used} already used. For example, Seller allows 12 total in this rolling window, so at 10 used you can post 2 more.`;
+    document.getElementById('upgradeChoices').innerHTML = plans.length
+      ? `<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:.78rem"><thead><tr><th style="text-align:left;padding:7px">Upgrade</th><th style="text-align:left;padding:7px">Price</th><th style="text-align:left;padding:7px">Features</th><th></th></tr></thead><tbody>${plans.map(plan => `<tr style="border-top:1px solid var(--border)"><td style="padding:8px;font-weight:750">${plan.name}</td><td style="padding:8px">$${plan.price}/30d</td><td style="padding:8px">${plan.count} listings/week${listingControls.price_cap_enabled ? ` · $${plan.cap} max price` : ''}</td><td style="padding:8px"><button class="btn btn-sm btn-primary" data-upgrade-plan="${plan.code}">Choose</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<p style="color:var(--text-muted);font-size:.83rem">You are already on the highest listing plan.</p>';
+    const blockSize = Number(q.topup_block_size || 10);
+    const blockPrice = Number(q.topup_block_price_usd || 1.5);
+    document.getElementById('topupChoiceTitle').textContent = `Top up · Add ${blockSize} more listings`;
+    document.getElementById('topupChoiceDescription').textContent = `One-time $${blockPrice.toFixed(2)}. Adds ${blockSize} listing credits on top of your current limit. Unused credits expire at the same local time seven calendar days after payment is confirmed.`;
+    document.getElementById('topupChoiceButton').textContent = `Add ${blockSize} for $${blockPrice.toFixed(2)}`;
+    document.getElementById('topupChoiceButton').hidden = listingControls.listing_limits_enabled !== true;
+    document.getElementById('listingLimitDialog').showModal();
+  }
+
   // ── Submit / update ──
   window.submitForm = async () => {
     const title       = document.getElementById('title').value.trim();
@@ -706,7 +808,7 @@
       return;
     }
 
-    if (!editProductId && listingControls?.price_cap_enabled && price > Number(listingControls.quota?.price_cap_usd)) {
+    if (!editProductId && listingControls?.premium_plans_enabled === true && listingControls?.price_cap_enabled && price > Number(listingControls.quota?.price_cap_usd)) {
       showMsg(msgDiv, `Your current plan allows listings up to $${listingControls.quota.price_cap_usd}.`, 'error');
       return;
     }
@@ -717,7 +819,7 @@
       const allowed = Number(listingControls.quota?.weekly_listing_allowance || 5);
       const credits = Number(listingControls.quota?.topup_credits_remaining || 0);
       if (!countError && count >= allowed && credits < 1) {
-        showMsg(msgDiv, `Weekly listing limit reached (${allowed} uploads in the last 7 days).`, 'error');
+        showListingLimitDialog(Number(count || 0), allowed);
         return;
       }
     }
@@ -729,6 +831,7 @@
 
     try {
       const productData = { title, description, price, condition, category, item_type, location, shipping_available: shipping, tags: currentTags };
+      const featureDays = Number(document.getElementById('featureListing').checked ? document.getElementById('featureDuration').value : 0);
 
       if (editProductId) {
         // Update existing
@@ -738,6 +841,22 @@
           .eq('id', editProductId)
           .eq('seller_id', currentUser.id);
         if (error) throw error;
+      } else if (featureDays === 7 || featureDays === 30) {
+        const amount = featureDays === 7 ? 0.50 : 1.50;
+        const paymentId = await createPaymentIntent('featured_listing', amount, {
+          duration_days:featureDays, listing_draft:productData,
+        });
+        const paymentResult = await openPaymentCheckout(paymentId);
+        if (paymentResult?.state !== 'paid') {
+          document.getElementById('featureListing').checked = false;
+          document.getElementById('featureDuration').disabled = true;
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fas fa-tag"></i> Sell Now';
+          showMsg(msgDiv, 'Promotion canceled. Your listing was not published; the promotion option has been cleared.', 'info');
+          return;
+        }
+        productId = paymentResult.result?.payment?.metadata?.listing_id;
+        if (!productId) throw new Error('Payment was confirmed, but Metups could not load the new listing. Contact support with payment ' + paymentId + '.');
       } else {
         // Insert new
         const { data, error } = await supabaseClient
@@ -754,29 +873,7 @@
         await uploadImages(productId);
       }
 
-      const featureDays = Number(document.getElementById('featureDuration')?.value || 0);
-      let promotionPending = false;
-      if (featureDays === 7 || featureDays === 30) {
-        const fee = featureDays === 7 ? 0.50 : 1.50;
-        const { data: payment, error: paymentError } = await supabaseClient.rpc('initiate_paid_payment', {
-          p_purpose: 'featured_listing', p_method: 'ecocash', p_amount: fee,
-          p_metadata: { listing_id: productId, duration_days: featureDays }
-        });
-        if (paymentError || !payment?.ok) {
-          showMsg(msgDiv, payment?.error || paymentError?.message || 'Listing saved, promotion payment could not be started.', 'error');
-        } else {
-          const reference = prompt(`Send $${fee.toFixed(2)} by EcoCash, then enter the transaction reference. Promotion starts after admin verification.`);
-          if (reference?.trim()) {
-            const { data: submitted, error: referenceError } = await supabaseClient.rpc('confirm_paid_payment_reference', {
-              p_payment_id: payment.payment_id, p_reference: reference.trim()
-            });
-            if (referenceError || !submitted?.ok) showMsg(msgDiv, submitted?.error || referenceError?.message || 'Promotion payment reference was not saved.', 'error');
-            else promotionPending = true;
-          }
-        }
-      }
-
-      showMsg(msgDiv, promotionPending ? '✅ Listing saved. Promotion payment is awaiting verification.' : '✅ Listing saved!', 'success');
+      showMsg(msgDiv, featureDays ? '✅ Listing is live and promoted!' : '✅ Listing saved!', 'success');
       btn.innerHTML = '✅ Saved!';
 
       // Show share sheet instead of auto-redirecting
@@ -865,6 +962,8 @@
     if (type === 'success') setTimeout(() => { el.innerHTML = ''; }, 3000);
   }
 </script>
+
+<style>[hidden]{display:none!important}</style>
 
 <!-- Desktop sidebar -->
 <script type="module" src="/assets/js/navigation.js"></script>

@@ -39,7 +39,6 @@
 
   <!-- Top Nav -->
   <nav class="top-nav">
-    <a href="/features/profile/subscription.html" class="btn btn-outline" style="margin-left:auto">Seller plans</a>
     <button class="nav-icon-btn" onclick="history.back()">
       <i class="fas fa-arrow-left" style="color:var(--blue)"></i>
     </button>
@@ -72,6 +71,12 @@
              style="border:1.5px solid var(--border);border-radius:var(--radius-pill);padding:6px 12px;font-size:.82rem;outline:none;width:140px">
     </div>
   </div>
+
+  <section id="sellerPlanExplainer" class="table-card" hidden style="margin:0 12px 12px;padding:14px 16px">
+    <strong>How seller upgrades work</strong>
+    <p style="margin:5px 0;color:var(--text-muted);font-size:.82rem;line-height:1.45">Your plan sets the maximum number of new listings in a rolling 7-day window. Upgrading raises that maximum; it does not reset listings already used. A top-up adds a separate block of extra listings for seven calendar days.</p>
+    <a id="sellerPlanLink" href="/features/profile/subscription.html" class="btn btn-outline">Compare seller plans</a>
+  </section>
 
   <!-- Stats bar -->
   <div style="display:flex;gap:1px;background:var(--border);margin-bottom:10px" id="statsBar">
@@ -111,6 +116,13 @@ document.getElementById("myListings").innerHTML = [1,2,3].map(() => `
     </a>
   </div>
 
+  <dialog id="promoteDialog" style="width:min(420px,calc(100vw - 32px));border:0;border-radius:18px;padding:22px;box-shadow:0 24px 70px #102b4633">
+    <h2 style="margin:0 0 6px">Promote this listing</h2>
+    <p style="font-size:.84rem;color:var(--text-muted)">Choose how long it should be featured.</p>
+    <select id="dashboardPromotionDays" class="input-field"><option value="7">7 days · $0.50</option><option value="30">30 days · $1.50</option></select>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button id="cancelPromote" class="btn btn-outline">Cancel</button><button id="confirmPromote" class="btn btn-primary">Continue to payment</button></div>
+  </dialog>
+
   <!-- FAB -->
   <a href="./add_product.html" class="fab" title="Add Listing">
     <i class="fas fa-plus"></i>
@@ -125,10 +137,15 @@ document.getElementById("myListings").innerHTML = [1,2,3].map(() => `
 
   let currentUser = null;
   let allListings = [];
+  let monetizationEnabled = false;
+  let promotionListingId = null;
 
   document.addEventListener('DOMContentLoaded', async () => {
     currentUser = await checkAuth();
     if (!currentUser) { window.location.href = '../auth/login.html'; return; }
+    const { data: controls } = await supabaseClient.rpc('get_listing_controls', { p_user_id: currentUser.id });
+    monetizationEnabled = controls?.premium_plans_enabled === true;
+    document.getElementById('sellerPlanExplainer').hidden = !monetizationEnabled;
     await loadListings();
     initSearch();
   });
@@ -188,7 +205,7 @@ document.getElementById("myListings").innerHTML = [1,2,3].map(() => `
       const icon = getCategoryIcon(p.category);
 
       return `
-        <div class="listing-item" onclick="window.location.href='./product.html?id=${p.id}'">
+          <div class="listing-item ${isPromoted(p) ? 'seller-promoted-listing' : ''}" onclick="window.location.href='./product.html?id=${p.id}'">
           <!-- Thumbnail -->
           <div class="listing-thumb">
             ${img
@@ -202,6 +219,7 @@ document.getElementById("myListings").innerHTML = [1,2,3].map(() => `
             <div class="listing-title">${escHtml(p.title)}</div>
             <div class="listing-meta">${escHtml(p.location || '')} &nbsp;·&nbsp; ${escHtml(p.condition || '')}</div>
             <div class="listing-price">${formatCurrency(p.price)}</div>
+            ${isPromoted(p) ? '<span class="seller-promotion-badge">★ PROMOTED</span>' : ''}
             <div class="listing-actions" onclick="event.stopPropagation()">
               ${p.sold
                 ? '<span class="badge-sold">SOLD</span>'
@@ -211,6 +229,7 @@ document.getElementById("myListings").innerHTML = [1,2,3].map(() => `
                       onclick="editListing('${p.id}')">
                 <i class="fas fa-edit"></i> Edit
               </button>
+              ${monetizationEnabled && !p.sold ? `<button class="btn btn-sm btn-outline" style="padding:3px 10px;font-size:.7rem" onclick="openPromotion('${p.id}')">${isPromoted(p) ? 'Extend promotion' : 'Promote'}</button>` : ''}
               <button class="btn btn-sm btn-danger" style="padding:3px 10px;font-size:.7rem"
                       onclick="deleteListing('${p.id}')">
                 <i class="fas fa-trash"></i>
@@ -228,6 +247,28 @@ document.getElementById("myListings").innerHTML = [1,2,3].map(() => `
       `;
     }).join('');
   }
+
+  function isPromoted(product) {
+    return product.is_featured && (!product.featured_until || new Date(product.featured_until).getTime() > Date.now());
+  }
+
+  window.openPromotion = id => {
+    promotionListingId = id;
+    document.getElementById('promoteDialog').showModal();
+  };
+  document.getElementById('cancelPromote').addEventListener('click', () => document.getElementById('promoteDialog').close());
+  document.getElementById('confirmPromote').addEventListener('click', async () => {
+    if (!promotionListingId) return;
+    const days = Number(document.getElementById('dashboardPromotionDays').value);
+    const amount = days === 7 ? 0.50 : 1.50;
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const { data, error } = await supabaseClient.rpc('initiate_paid_payment', {
+      p_purpose:'featured_listing', p_method:'ecocash', p_amount:amount,
+      p_metadata:{ listing_id:promotionListingId, duration_days:days, timezone }
+    });
+    if (error || !data?.ok) { alert(data?.error || error?.message || 'Could not prepare checkout.'); return; }
+    window.location.href = `/features/payments/checkout.html?payment_id=${encodeURIComponent(data.payment_id)}`;
+  });
 
   function renderEmpty() {
     document.getElementById('myListings').innerHTML = '';
@@ -317,6 +358,11 @@ document.getElementById("myListings").innerHTML = [1,2,3].map(() => `
     return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   }
 </script>
+
+<style>
+  .seller-promoted-listing{border:2px solid #26b99f!important;box-shadow:0 0 0 3px rgba(38,185,159,.10)}
+  .seller-promotion-badge{display:inline-flex;align-items:center;gap:4px;background:#e5f8f4;color:#137a6c;border-radius:999px;padding:3px 8px;font-size:.63rem;font-weight:850;letter-spacing:.04em;margin-top:5px}
+</style>
 
 <!-- Desktop sidebar -->
 <script type="module" src="/assets/js/navigation.js"></script>

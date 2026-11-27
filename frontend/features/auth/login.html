@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>Login | Metups</title>
   <meta name="description" content="Sign in to your Metups account to manage listings, messages and saved items.">
-  <link rel="canonical" href="https://metups.com/features/auth/login.html">
+  <link rel="canonical" href="https://metups.com/features/auth/login">
   <meta name="robots" content="noindex,nofollow">
-  <meta property="og:type" content="website"><meta property="og:site_name" content="Metups"><meta property="og:title" content="Login | Metups"><meta property="og:description" content="Sign in to your Metups account to manage listings, messages and saved items."><meta property="og:url" content="https://metups.com/features/auth/login.html"><meta property="og:image" content="https://metups.com/assets/icons/og-image.jpg"><meta property="og:image:alt" content="Login | Metups"><meta property="og:locale" content="en_ZW">
+  <meta property="og:type" content="website"><meta property="og:site_name" content="Metups"><meta property="og:title" content="Login | Metups"><meta property="og:description" content="Sign in to your Metups account to manage listings, messages and saved items."><meta property="og:url" content="https://metups.com/features/auth/login"><meta property="og:image" content="https://metups.com/assets/icons/og-image.jpg"><meta property="og:image:alt" content="Login | Metups"><meta property="og:locale" content="en_ZW">
   <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Login | Metups"><meta name="twitter:description" content="Sign in to your Metups account to manage listings, messages and saved items."><meta name="twitter:image" content="https://metups.com/assets/icons/og-image.jpg">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
 
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/js/runtime-config.js"></script>
+  <script src="/assets/js/supabase.min.js"></script>
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="manifest" href="/pwa/manifest.json">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
@@ -118,9 +119,6 @@
   // ── Login form ──
   document.getElementById('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    // This page contains a legacy duplicate module below. Keep exactly this
-    // handler authoritative while old cached HTML is phased out.
-    e.stopImmediatePropagation();
 
     const email    = document.getElementById('email').value.trim().toLowerCase();
     const password = document.getElementById('password').value;
@@ -184,125 +182,12 @@
     if (type === 'success') setTimeout(() => { el.innerHTML = ''; }, 3000);
   }
 </script>
-
-    <script type="module">
-      import { supabaseClient } from '/assets/js/supabase.js';
-      import { handleError, isValidEmail, isValidPassword } from '/utils.js';
-
-      // ── ✅ ADDED: Supabase connection check (from new version)
-      (async () => {
-        if (window.location.protocol === 'file:') {
-          showMsg(document.getElementById('authMessage'),
-            '⚠️ Open this via a server (e.g. npx serve .)',
-            'error');
-          document.getElementById('submitBtn').disabled = true;
-          return;
-        }
-
-        try {
-          const res = await fetch(`${supabaseClient.supabaseUrl}/auth/v1/settings`, {
-            headers: { apikey: supabaseClient.supabaseKey },
-            signal: AbortSignal.timeout(6000),
-          });
-
-          if (!res.ok) throw new Error();
-        } catch {
-          showMsg(document.getElementById('authMessage'),
-            '⚠️ Cannot reach Supabase — project may be paused.',
-            'error');
-        }
-      })();
-
-      // ── Password toggle (UNCHANGED)
-      document.getElementById('togglePwd').addEventListener('click', () => {
-        const inp  = document.getElementById('password');
-        const icon = document.getElementById('eyeIcon');
-        if (inp.type === 'password') {
-          inp.type = 'text';
-          icon.className = 'fas fa-eye-slash';
-        } else {
-          inp.type = 'password';
-          icon.className = 'fas fa-eye';
-        }
-      });
-
-      // ── Login form (UNCHANGED LOGIC + ORIGINAL REDIRECT KEPT)
-      document.getElementById('loginForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-
-        const email    = document.getElementById('email').value.trim().toLowerCase();
-        const password = document.getElementById('password').value;
-        const msgDiv   = document.getElementById('authMessage');
-        const btn      = document.getElementById('submitBtn');
-
-        if (!isValidEmail(email)) {
-          showMsg(msgDiv, 'Enter a valid email address.', 'error');
-          return;
-        }
-
-        if (!isValidPassword(password)) {
-          showMsg(msgDiv, 'Password must be at least 8 characters.', 'error');
-          return;
-        }
-
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Signing in…';
-        showMsg(msgDiv, 'Signing you in…', 'info');
-
-        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-
-        if (error) {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Log In';
-          const msg = error.message.includes('Invalid login')
-            ? 'Incorrect email or password.'
-            : handleError(error);
-
-          showMsg(msgDiv, msg, 'error');
-          return;
-        }
-
-        showMsg(msgDiv, 'Login successful! Redirecting…', 'success');
-
-        await supabaseClient
-          .from('profiles')
-          .update({ last_seen_at: new Date().toISOString() })
-          .eq('id', data.user.id);
-
-        // ✅ KEEP ORIGINAL REDIRECT (UNCHANGED)
-        setTimeout(() => {
-          window.location.href = '/index.html';
-        }, 1200);
-      });
-
-      // ── Social login (UNCHANGED)
-      window.signInWithProvider = async (provider) => {
-        const { error } = await supabaseClient.auth.signInWithOAuth({
-          provider,
-          options: { redirectTo: window.location.origin + '/index.html' } // KEEP ORIGINAL
-        });
-
-        if (error) {
-          showMsg(document.getElementById('authMessage'), handleError(error), 'error');
-        }
-      };
-
-      // ── Helper (UNCHANGED)
-      function showMsg(el, msg, type) {
-        el.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
-        if (type === 'success') setTimeout(() => { el.innerHTML = ''; }, 3000);
-      }
-    </script>
-
-    <!-- ✅ ADDED: Service Worker (from new version) -->
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker
-            .register('/sw.js', { scope: '/' })
-            .catch(() => {});
-        });
-      }
-    </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/pwa/sw.js', { scope: '/' }).catch(() => {});
+    });
+  }
+</script>
 </body>
 </html>

@@ -66,7 +66,7 @@ CREATE INDEX IF NOT EXISTS admin_sessions_profile_id_idx
 
 CREATE OR REPLACE FUNCTION public._admin_check_token(p_token text)
 RETURNS TABLE (admin_id uuid, admin_role smallint, admin_name text)
-LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+LANGUAGE sql SECURITY DEFINER SET search_path = public, extensions AS $$
   SELECT p.id, p.admin_role::smallint, COALESCE(p.full_name, p.email)
   FROM public.admin_sessions s
   JOIN public.profiles p ON p.id = COALESCE(s.profile_id, s.admin_id)
@@ -110,7 +110,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.admin_mint_session(p_user_id uuid)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE
   v_profile public.profiles%ROWTYPE;
   v_token text;

@@ -1225,9 +1225,24 @@
     if (!session?.user) return true;
 
     const user = session.user;
-    const byId = await supabaseClient.from('profiles').select('id').eq('id', user.id).maybeSingle();
+    const byId = await supabaseClient.from('profiles').select('id, admin_role').eq('id', user.id).maybeSingle();
     const hasProfile = !!byId.data;
-    if (hasProfile) return true;
+    if (hasProfile) {
+      if (byId.data.admin_role !== null && byId.data.admin_role !== undefined) {
+        const { data: adminSession, error: adminSessionError } = await supabaseClient.rpc('admin_mint_session', {
+          p_user_id: user.id,
+        });
+        if (adminSessionError || !adminSession?.ok || !adminSession.token) {
+          window.location.replace('/features/auth/login.html?oauth=admin-session-error');
+          return false;
+        }
+        sessionStorage.setItem('admin_token', adminSession.token);
+        sessionStorage.setItem('admin_info', JSON.stringify(adminSession.admin));
+        window.location.replace('/features/auth/login.html?oauth=admin');
+        return false;
+      }
+      return true;
+    }
 
     // Preserve the access token for the server-side cleanup request. The
     // browser session is signed out before the privileged Admin API call.

@@ -178,23 +178,7 @@
       }
       sessionStorage.setItem('admin_token', sessionResult.token);
       sessionStorage.setItem('admin_info', JSON.stringify(sessionResult.admin));
-      showMsg(msgDiv,
-        '<div>Administrator access confirmed.</div>' +
-        '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">' +
-          '<button type="button" class="btn btn-primary" id="proceedAdminBtn">Proceed to Admin Dashboard</button>' +
-          '<button type="button" class="btn btn-outline" id="continueMarketplaceBtn">Continue to Metups</button>' +
-        '</div>',
-        'success');
-      document.getElementById('proceedAdminBtn').addEventListener('click', () => {
-        sessionStorage.setItem('admin_dashboard_accepted', '1');
-        window.location.href = '/admin/dashboard.html';
-      });
-      document.getElementById('continueMarketplaceBtn').addEventListener('click', () => {
-        sessionStorage.removeItem('admin_dashboard_accepted');
-        sessionStorage.removeItem('admin_token');
-        sessionStorage.removeItem('admin_info');
-        window.location.href = '/index.html';
-      });
+      showAdminDashboardChoice(msgDiv);
       btn.disabled = false;
       btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Log In';
       return;
@@ -223,6 +207,31 @@
   } else if (new URLSearchParams(location.search).get('oauth') === 'cleanup-failed') {
     showMsg(document.getElementById('authMessage'),
       'No Metups account found for this email. Please <a href="./signup.html">sign up first</a>. The temporary OAuth account could not be removed; contact <a href="/legal/contact.html">support</a> if the issue continues.', 'error');
+  } else if (new URLSearchParams(location.search).get('oauth') === 'admin') {
+    showAdminDashboardChoice(document.getElementById('authMessage'));
+  } else if (new URLSearchParams(location.search).get('oauth') === 'admin-session-error') {
+    showMsg(document.getElementById('authMessage'),
+      'Your profile has administrator access, but Metups could not start the admin session. Reapply the latest admin migration, then sign in again.', 'error');
+  }
+
+  function showAdminDashboardChoice(msgDiv) {
+    showMsg(msgDiv,
+      '<div>Administrator access confirmed.</div>' +
+      '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">' +
+        '<button type="button" class="btn btn-primary" id="proceedAdminBtn">Proceed to Admin Dashboard</button>' +
+        '<button type="button" class="btn btn-outline" id="continueMarketplaceBtn">Continue to Metups</button>' +
+      '</div>',
+      'info');
+    document.getElementById('proceedAdminBtn').addEventListener('click', () => {
+      sessionStorage.setItem('admin_dashboard_accepted', '1');
+      window.location.href = '/admin/dashboard.html';
+    });
+    document.getElementById('continueMarketplaceBtn').addEventListener('click', () => {
+      sessionStorage.removeItem('admin_dashboard_accepted');
+      sessionStorage.removeItem('admin_token');
+      sessionStorage.removeItem('admin_info');
+      window.location.href = '/index.html';
+    });
   }
 
   // ── Helper ──

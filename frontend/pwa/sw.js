@@ -14,7 +14,7 @@
  * ================================================================
  */
 
-const CACHE_VERSION   = 'metups-v2';
+const CACHE_VERSION   = 'metups-v3';
 const OFFLINE_URL     = '/index.html';
 
 // ── Assets to pre-cache on install ────────────────────────────────

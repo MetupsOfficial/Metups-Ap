@@ -166,7 +166,6 @@
       .eq('id', data.user.id);
 
     sessionStorage.removeItem('admin_dashboard_accepted');
-    let openAdmin = false;
     if (profile?.admin_role !== null && profile?.admin_role !== undefined) {
       const { data: sessionResult, error: sessionError } = await supabaseClient.rpc('admin_mint_session', {
         p_user_id: data.user.id,
@@ -179,13 +178,30 @@
       }
       sessionStorage.setItem('admin_token', sessionResult.token);
       sessionStorage.setItem('admin_info', JSON.stringify(sessionResult.admin));
-      sessionStorage.setItem('admin_dashboard_accepted', '1');
-      openAdmin = true;
+      showMsg(msgDiv,
+        '<div>Administrator access confirmed.</div>' +
+        '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">' +
+          '<button type="button" class="btn btn-primary" id="proceedAdminBtn">Proceed to Admin Dashboard</button>' +
+          '<button type="button" class="btn btn-outline" id="continueMarketplaceBtn">Continue to Metups</button>' +
+        '</div>',
+        'success');
+      document.getElementById('proceedAdminBtn').addEventListener('click', () => {
+        sessionStorage.setItem('admin_dashboard_accepted', '1');
+        window.location.href = '/admin/dashboard.html';
+      });
+      document.getElementById('continueMarketplaceBtn').addEventListener('click', () => {
+        sessionStorage.removeItem('admin_dashboard_accepted');
+        sessionStorage.removeItem('admin_token');
+        sessionStorage.removeItem('admin_info');
+        window.location.href = '/index.html';
+      });
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Log In';
+      return;
     }
-    const destination = openAdmin ? '/admin/dashboard.html' : '/index.html';
 
-    showMsg(msgDiv, openAdmin ? 'Administrator access confirmed. Opening dashboard…' : 'Login successful! Redirecting…', 'success');
-    setTimeout(() => { window.location.href = destination; }, 700);
+    showMsg(msgDiv, 'Login successful! Redirecting…', 'success');
+    setTimeout(() => { window.location.href = '/index.html'; }, 700);
   });
 
   // ── Social providers ──

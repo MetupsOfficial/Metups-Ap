@@ -1,4 +1,5 @@
 -- Product-card first-contact attachments and multiple wishlist alerts.
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS attachment jsonb;
 
 -- Only explicit Metups signup may create a profile. Supabase OAuth login can

@@ -216,8 +216,17 @@
   } else if (new URLSearchParams(location.search).get('oauth') === 'admin') {
     showAdminDashboardChoice(document.getElementById('authMessage'));
   } else if (new URLSearchParams(location.search).get('oauth') === 'admin-session-error') {
-    showMsg(document.getElementById('authMessage'),
-      'Your profile has administrator access, but Metups could not start the admin session. Reapply the latest admin migration, then sign in again.', 'error');
+    const msgDiv = document.getElementById('authMessage');
+    const reason = sessionStorage.getItem('admin_session_error');
+    sessionStorage.removeItem('admin_session_error');
+    showMsg(msgDiv,
+      'Your profile has administrator access, but Metups could not start the admin session. Check the failure detail below, then reapply the latest admin migration if it points to a missing database function or column.', 'error');
+    if (reason) {
+      const detail = document.createElement('div');
+      detail.style.cssText = 'margin-top:8px;font-size:.78rem;overflow-wrap:anywhere';
+      detail.textContent = `Admin session error: ${reason}`;
+      msgDiv.firstElementChild.appendChild(detail);
+    }
   }
 
   function showAdminDashboardChoice(msgDiv) {

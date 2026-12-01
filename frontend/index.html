@@ -1233,6 +1233,9 @@
           p_user_id: user.id,
         });
         if (adminSessionError || !adminSession?.ok || !adminSession.token) {
+          const reason = adminSessionError?.message || adminSession?.error || 'RPC returned no session token';
+          console.error('[OAuth admin session]', reason, adminSessionError || adminSession);
+          sessionStorage.setItem('admin_session_error', reason);
           window.location.replace('/features/auth/login.html?oauth=admin-session-error');
           return false;
         }

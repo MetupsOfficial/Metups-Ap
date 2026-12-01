@@ -510,10 +510,16 @@ LEFT JOIN LATERAL (
 -- ────────────────────────────────────────────────────────────
 -- 14. PROFILE AUTO-CREATE ON SIGNUP
 -- ────────────────────────────────────────────────────────────
--- Supabase fires auth.users insert → create a matching profile row
+-- Create profiles only for explicit app signups. OAuth login can create an
+-- Auth identity for a provider account that has never registered with Metups;
+-- those identities must not be provisioned as marketplace profiles.
 CREATE OR REPLACE FUNCTION handle_new_user()
-RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
+  IF COALESCE(NEW.raw_user_meta_data->>'metups_signup', '') <> 'true' THEN
+    RETURN NEW;
+  END IF;
+
   INSERT INTO public.profiles (id, email, full_name)
   VALUES (
     NEW.id,

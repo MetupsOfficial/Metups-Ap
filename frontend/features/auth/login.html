@@ -151,6 +151,15 @@
       .eq('id', data.user.id)
       .maybeSingle();
 
+    if (!profile) {
+      await supabaseClient.auth.signOut();
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Log In';
+      showMsg(msgDiv,
+        'User not found. Please <a href="./signup.html">sign up</a> first.', 'error');
+      return;
+    }
+
     await supabaseClient
       .from('profiles')
       .update({ last_seen_at: new Date().toISOString() })

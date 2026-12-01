@@ -8,6 +8,10 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  IF COALESCE(NEW.raw_user_meta_data->>'metups_signup', '') <> 'true' THEN
+    RETURN NEW;
+  END IF;
+
   INSERT INTO public.profiles (id, email, full_name, phone)
   VALUES (
     NEW.id,

@@ -71,7 +71,7 @@ export async function handleSignup(e) {
       email,
       password,
       options: {
-        data: { full_name: fullName || email.split('@')[0] },
+        data: { full_name: fullName || email.split('@')[0], metups_signup: true },
       },
     });
 
@@ -163,6 +163,20 @@ export async function handleLogin(e) {
       ? 'Connection failed. Please check your internet connection and try again.'
       : 'Login failed. Please try again.';
     showAlert(msgDiv, msg, 'error');
+    return;
+  }
+
+  const { data: profile, error: profileError } = await supabaseClient
+    .from('profiles')
+    .select('id')
+    .eq('id', data.user.id)
+    .maybeSingle();
+  if (profileError || !profile) {
+    await supabaseClient.auth.signOut();
+    resetButton(btn, '<i class="fas fa-sign-in-alt"></i> Log In');
+    showAlert(msgDiv, profileError
+      ? 'Could not verify your Metups profile. Please try again.'
+      : 'User not found. Please sign up first.', 'error');
     return;
   }
 

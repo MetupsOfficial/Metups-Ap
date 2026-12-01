@@ -31,12 +31,7 @@ Deno.serve(async (request) => {
     const byId = await admin.from('profiles').select('id').eq('id', user.id).maybeSingle();
     if (byId.error) return reply({ error: 'Could not verify Metups profile' }, 500);
 
-    let profileExists = !!byId.data;
-    if (!profileExists && user.email) {
-      const byEmail = await admin.from('profiles').select('id').ilike('email', user.email).maybeSingle();
-      if (byEmail.error) return reply({ error: 'Could not verify Metups profile' }, 500);
-      profileExists = !!byEmail.data;
-    }
+    const profileExists = !!byId.data;
     if (profileExists) return reply({ error: 'Account has a Metups profile' }, 409);
 
     const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);

@@ -1226,12 +1226,7 @@
 
     const user = session.user;
     const byId = await supabaseClient.from('profiles').select('id').eq('id', user.id).maybeSingle();
-    let hasProfile = !!byId.data;
-    if (!hasProfile && user.email) {
-      const byEmail = await supabaseClient.from('profiles').select('id')
-        .ilike('email', user.email).maybeSingle();
-      hasProfile = !!byEmail.data;
-    }
+    const hasProfile = !!byId.data;
     if (hasProfile) return true;
 
     // Preserve the access token for the server-side cleanup request. The

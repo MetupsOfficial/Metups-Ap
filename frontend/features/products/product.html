@@ -155,6 +155,9 @@
     <button class="btn btn-blue btn-block" id="msgSellerBtn">
       <i class="fas fa-comment-dots"></i> Message Seller
     </button>
+    <a class="btn btn-outline btn-block" id="whatsappSellerBtn" href="#" target="_blank" rel="noopener noreferrer" style="display:none;margin-top:8px;text-decoration:none;justify-content:center">
+      <i class="fab fa-whatsapp"></i> Contact on WhatsApp
+    </a>
   </div>
 
   <!-- Report sheet -->
@@ -267,6 +270,7 @@
   import { supabaseClient } from '/assets/js/supabase.js';
   import { checkAuth, formatCurrency, getAvatarInitials, getCategoryIcon, getConditionClass, formatDate } from '/assets/js/utils.js';
   import { createConversation } from '/features/chat/messaging.js';
+  import { buildWhatsAppListingContact } from '/assets/js/whatsapp-contact.mjs';
 
   // ── Storage bucket name ──────────────────────────────────────
   // Change this one constant if you ever rename the bucket.
@@ -296,7 +300,7 @@
       .from('products')
       .select(`
         *,
-        seller:profiles!seller_id(id, full_name, avatar_url, rating_avg, rating_count, created_at)
+        seller:profiles!seller_id(id, full_name, avatar_url, rating_avg, rating_count, created_at, phone)
       `)
       .eq('id', id)
       .single();
@@ -430,6 +434,12 @@
     } else if (!p.sold) {
       // Show message seller bar for buyers
       document.getElementById('ctaBar').style.display = 'block';
+      const waLink = buildWhatsAppListingContact(seller.phone, p, window.location.href);
+      const waButton = document.getElementById('whatsappSellerBtn');
+      if (waLink && waButton) {
+        waButton.href = waLink;
+        waButton.style.display = 'flex';
+      }
     }
 
     // Save button state
@@ -490,7 +500,7 @@
 
     try {
       const convId = await createConversation(product.id, product.seller_id);
-      window.location.href = `/features/chat/messaging.html?conversation=${convId}`;
+      window.location.href = `/features/chat/messaging.html?conversation=${convId}&firstContact=1`;
     } catch (err) {
       btn.disabled = false;
       btn.innerHTML = '<i class="fas fa-comment-dots"></i> Message Seller';
@@ -504,11 +514,14 @@
     const btn = document.getElementById('saveBtn');
 
     if (isSaved) {
-      await supabaseClient.from('wishlists').delete().eq('user_id', currentUser.id).eq('product_id', product.id);
+      const { error } = await supabaseClient.from('wishlists').delete()
+        .eq('user_id', currentUser.id).eq('product_id', product.id);
+      if (error) { alert('Could not remove this saved item. Please try again.'); return; }
       isSaved = false;
       btn.innerHTML = '<i class="far fa-heart" style="font-size:1.1rem;color:var(--text-muted)"></i>';
     } else {
-      await supabaseClient.from('wishlists').insert({ user_id: currentUser.id, product_id: product.id, active: true });
+      const { error } = await supabaseClient.from('wishlists').insert({ user_id: currentUser.id, product_id: product.id, active: true });
+      if (error) { alert('Could not save this item. Please try again.'); return; }
       isSaved = true;
       btn.innerHTML = '<i class="fas fa-heart" style="font-size:1.1rem;color:var(--red)"></i>';
     }

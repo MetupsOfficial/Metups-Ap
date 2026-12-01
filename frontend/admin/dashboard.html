@@ -1658,12 +1658,35 @@ async function rpc(fn, params) {
   return r.json();
 }
 
-/** Calls the only bootstrap RPC with the signed-in Metups account JWT. */
+/** Derives a dashboard token from the signed-in Metups account. */
 async function issueAdminSessionFromAccount() {
   const { data: { session } } = await accountClient.auth.getSession();
   if (!session?.access_token) {
     window.location.replace('/features/auth/login.html');
     return false;
+  }
+
+  // Prefer role-only profile admins; this path does not require an
+  // admin_users row. Keep the legacy bridge below during the transition.
+  try {
+    const minted = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_mint_session`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ p_user_id: session.user.id }),
+    });
+    const mintedResult = await minted.json().catch(() => null);
+    if (minted.ok && mintedResult?.ok && mintedResult.token) {
+      sessionStorage.setItem('admin_token', mintedResult.token);
+      sessionStorage.setItem('admin_info', JSON.stringify(mintedResult.admin));
+      token = mintedResult.token;
+      return true;
+    }
+  } catch (error) {
+    console.warn('Role-based admin session mint failed; trying legacy bridge:', error);
   }
 
   const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_issue_session_from_account`, {

@@ -145,6 +145,10 @@
 
     <!-- Input bar -->
     <div class="chat-input-bar" id="normalInputBar">
+      <div id="firstContactDraft" style="display:none;align-items:center;gap:10px;padding:8px 10px;margin:0 8px 8px;background:var(--white);border:1px solid var(--border);border-radius:12px">
+        <div id="firstContactDraftImage" style="width:54px;height:54px;flex:none;border-radius:8px;overflow:hidden;background:var(--bg)"></div>
+        <div style="min-width:0"><strong id="firstContactDraftTitle" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem"></strong><span id="firstContactDraftMeta" style="display:block;color:var(--text-muted);font-size:.72rem"></span><small style="color:var(--text-muted)">Listing card will be sent with your message</small></div>
+      </div>
       <div id="replyPreviewBar" class="reply-preview-bar" style="display:none">
         <div class="reply-preview-accent"></div>
         <div class="reply-preview-body">
@@ -339,6 +343,7 @@
   let pendingImageFile   = null;
   let pendingImageUrl    = null;
   let pendingReply       = null;
+  let pendingFirstContactProduct = null;
   const messageCache     = new Map();
   // Prevents initInputListener() re-attaching on every openChat() call,
   // which caused sendMessage() to fire multiple times per keypress.
@@ -515,6 +520,11 @@
     // Load messages
     await loadMessages(convId);
 
+    const firstContact = new URLSearchParams(window.location.search).get('firstContact') === '1';
+    if (firstContact && currentUser.id === conv.buyer_id && messageCache.size === 0 && conv.product) {
+      await prepareFirstContactDraft(conv.product);
+    }
+
     // Mark conversation as read
     await supabaseClient.from('conversations').update({ unread_count: 0 }).eq('id', convId);
     await supabaseClient.from('messages').update({ read_at: new Date().toISOString() })
@@ -561,6 +571,42 @@
     messageCache.clear();
     (msgs || []).forEach(m => messageCache.set(m.id, m));
     renderMessages(msgs || []);
+  }
+
+  async function prepareFirstContactDraft(product) {
+    const { data: imageRow } = await supabaseClient.from('product_images')
+      .select('image_url').eq('product_id', product.id).order('image_order').limit(1).maybeSingle();
+    const imageUrl = imageRow?.image_url
+      ? supabaseClient.storage.from(IMAGES_BUCKET).getPublicUrl(imageRow.image_url).data.publicUrl
+      : '';
+    const { data: details } = await supabaseClient.from('products')
+      .select('description, condition, location, title, price, seller_id, id')
+      .eq('id', product.id).maybeSingle();
+    if (!details) return;
+
+    pendingFirstContactProduct = {
+      type: 'product', id: details.id, title: details.title, price: details.price,
+      condition: details.condition || '', city: details.location || '',
+      description: (details.description || '').slice(0, 180), image_url: imageUrl,
+      product_url: `${location.origin}/features/products/product.html?id=${encodeURIComponent(details.id)}`,
+    };
+    const draft = document.getElementById('firstContactDraft');
+    document.getElementById('firstContactDraftImage').innerHTML = imageUrl
+      ? `<img src="${escHtml(imageUrl)}" alt="" style="width:100%;height:100%;object-fit:cover">`
+      : '<i class="fas fa-image" style="display:grid;place-items:center;height:100%;color:var(--text-muted)"></i>';
+    document.getElementById('firstContactDraftTitle').textContent = details.title;
+    document.getElementById('firstContactDraftMeta').textContent = `${formatCurrency(details.price)} · ${details.condition || 'Condition not specified'} · ${details.location || 'City not specified'}`;
+    draft.style.display = 'flex';
+    const input = document.getElementById('msgInput');
+    input.value = 'Is this still available?';
+    toggleSendVoiceBtn(input.value);
+  }
+
+  function renderProductCardAttachment(attachment) {
+    const image = attachment.image_url
+      ? `<img src="${escHtml(attachment.image_url)}" alt="${escHtml(attachment.title)}" style="display:block;width:100%;height:145px;object-fit:cover">`
+      : '<div style="height:90px;display:grid;place-items:center;background:var(--bg);color:var(--text-muted)"><i class="fas fa-image"></i></div>';
+    return `<a href="${escHtml(attachment.product_url)}" target="_blank" rel="noopener" style="display:block;max-width:250px;overflow:hidden;border-radius:10px;background:var(--white);color:inherit;text-decoration:none;border:1px solid var(--border)">${image}<div style="padding:9px 10px"><strong style="display:block;font-size:.86rem">${escHtml(attachment.title)}</strong><b style="color:var(--blue)">${formatCurrency(attachment.price)}</b><div style="font-size:.72rem;color:var(--text-muted)">${escHtml(attachment.condition || 'Condition not specified')} · ${escHtml(attachment.city || 'City not specified')}</div>${attachment.description ? `<p style="font-size:.75rem;margin:5px 0 0">${escHtml(attachment.description)}</p>` : ''}</div></a>`;
   }
 
   function renderMessages(msgs) {
@@ -619,7 +665,9 @@
         }
       }
 
-      if (m.message_type === 'image' && m.media_url) {
+      if (m.message_type === 'system' && m.attachment?.type === 'product') {
+        bubbleContent = renderProductCardAttachment(m.attachment);
+      } else if (m.message_type === 'image' && m.media_url) {
         bubbleContent = `
           <a href="${m.media_url}" target="_blank" rel="noopener" style="display:block">
             <img src="${m.media_url}"
@@ -705,7 +753,9 @@
     }
 
     // Build bubble content for all message types
-    if (msg.message_type === 'image' && msg.media_url) {
+    if (msg.message_type === 'system' && msg.attachment?.type === 'product') {
+      bubbleContent = renderProductCardAttachment(msg.attachment);
+    } else if (msg.message_type === 'image' && msg.media_url) {
       bubbleContent = `
         <a href="${msg.media_url}" target="_blank" rel="noopener" style="display:block">
           <img src="${msg.media_url}"
@@ -957,6 +1007,25 @@
     const input   = document.getElementById('msgInput');
     const content = input.value.trim();
     if (!content || !activeConvId) return;
+
+    if (pendingFirstContactProduct) {
+      const { data: cardMessage, error: cardError } = await supabaseClient.from('messages').insert({
+        conversation_id: activeConvId,
+        sender_id: currentUser.id,
+        content: pendingFirstContactProduct.title,
+        message_type: 'system',
+        attachment: pendingFirstContactProduct,
+      }).select().single();
+      if (cardError) {
+        showChatError('Could not attach the listing: ' + (cardError.message || 'Unknown error'));
+        return;
+      }
+      if (cardMessage) {
+        appendMessage(cardMessage);
+      }
+      pendingFirstContactProduct = null;
+      document.getElementById('firstContactDraft').style.display = 'none';
+    }
 
     input.value = '';
     toggleSendVoiceBtn('');

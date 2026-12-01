@@ -185,12 +185,17 @@ document.getElementById("savedGrid").innerHTML = [1,2,3,4].map(() => `
       `)
       .eq('user_id', currentUser.id)
       .not('product_id', 'is', null)
-      .eq('active', true)
       .order('created_at', { ascending: false });
 
     const grid = document.getElementById('savedGrid');
 
-    if (error || !data || data.length === 0) {
+    if (error) {
+      grid.innerHTML = `<div class="empty-state"><i class="fas fa-exclamation-circle"></i><h3>Saved items could not load</h3><p>${esc(error.message || 'Please try again.')}</p></div>`;
+      document.getElementById('savedEmpty').style.display = 'none';
+      return;
+    }
+
+    if (!data || data.length === 0) {
       grid.innerHTML = '';
       document.getElementById('savedEmpty').style.display = 'block';
       return;
@@ -236,8 +241,13 @@ document.getElementById("savedGrid").innerHTML = [1,2,3,4].map(() => `
   // ── UNSAVE ──
   window.unsave = async (e, wishlistId) => {
     e.stopPropagation();
-    const { error } = await supabaseClient.from('wishlists').delete().eq('id', wishlistId);
-    if (!error) await loadSaved();
+    const { error } = await supabaseClient.from('wishlists').delete()
+      .eq('id', wishlistId).eq('user_id', currentUser.id);
+    if (error) {
+      alert('Could not remove this saved item. Please try again.');
+      return;
+    }
+    await loadSaved();
   };
 
   // ── WANT ALERTS (product_id is null, has title) ──

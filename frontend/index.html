@@ -311,7 +311,7 @@
 </script>
 
 <script type="module">
-  import { supabaseClient } from '/assets/js/supabase.js';
+  import { supabaseClient, SUPABASE_URL, SUPABASE_ANON_KEY } from '/assets/js/supabase.js';
   import { checkAuth, formatCurrency, getCategoryIcon } from '/assets/js/utils.js';
   import { loadUserLocationFromProfile, detectAndSaveLocation, getStoredLocation } from '/features/location/location.js';
   import { FilterEngine, buildTierDivider, parseQuery } from '/assets/js/productFilter.js';
@@ -396,6 +396,8 @@
   // BOOT
   // ────────────────────────────────────────────────────────────
   document.addEventListener('DOMContentLoaded', async () => {
+
+    if (!await validateOAuthLoginReturn()) return;
 
     // ── Step A: Immediate boot (FAST UX) ───────────────────────────────
     userLocation = getStoredLocation();
@@ -1214,6 +1216,54 @@
   document.getElementById('guestModal').addEventListener('click', (e) => {
     if (e.target === e.currentTarget) closeGuestModal();
   });
+
+  async function validateOAuthLoginReturn() {
+    if (sessionStorage.getItem('metups_oauth_login_pending') !== '1') return true;
+    sessionStorage.removeItem('metups_oauth_login_pending');
+
+    const { data: { session } = {} } = await supabaseClient.auth.getSession();
+    if (!session?.user) return true;
+
+    const user = session.user;
+    const byId = await supabaseClient.from('profiles').select('id').eq('id', user.id).maybeSingle();
+    let hasProfile = !!byId.data;
+    if (!hasProfile && user.email) {
+      const byEmail = await supabaseClient.from('profiles').select('id')
+        .ilike('email', user.email).maybeSingle();
+      hasProfile = !!byEmail.data;
+    }
+    if (hasProfile) return true;
+
+    // Preserve the access token for the server-side cleanup request. The
+    // browser session is signed out before the privileged Admin API call.
+    const accessToken = session.access_token;
+    await supabaseClient.auth.signOut();
+    let cleanupCompleted = false;
+    try {
+      const cleanupResponse = await fetch(`${SUPABASE_URL}/functions/v1/oauth-cleanup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: '{}',
+      });
+      const cleanupResult = await cleanupResponse.json().catch(() => null);
+      if (cleanupResponse.status === 409) {
+        // The server found a matching profile, so do not mislabel this as a
+        // missing account. Return to the login page for a clean retry.
+        window.location.replace('/features/auth/login.html');
+        return false;
+      }
+      cleanupCompleted = cleanupResponse.ok && cleanupResult?.ok === true;
+    } catch (error) {
+      console.error('[OAuth cleanup]', error);
+    }
+    const status = cleanupCompleted ? 'account-missing' : 'cleanup-failed';
+    window.location.replace(`/features/auth/login.html?oauth=${status}`);
+    return false;
+  }
 
   // ────────────────────────────────────────────────────────────
   // LOCATION PILL

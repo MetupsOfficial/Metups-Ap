@@ -44,12 +44,13 @@ export async function toggleSaveProduct(productId) {
   }
 
   // Check existing
-  const { data: existing } = await supabaseClient
+  const { data: existing, error: lookupError } = await supabaseClient
     .from('wishlists')
     .select('id')
     .eq('user_id', user.id)
     .eq('product_id', productId)
     .maybeSingle();
+  if (lookupError) throw lookupError;
 
   if (existing) {
     // ── Unsave ──
@@ -111,7 +112,6 @@ export async function getSavedProductIds() {
     .from('wishlists')
     .select('product_id')
     .eq('user_id', user.id)
-    .eq('active', true)
     .not('product_id', 'is', null);
 
   return new Set((data ?? []).map(r => r.product_id));
@@ -139,7 +139,6 @@ export async function getSavedProducts() {
       )
     `)
     .eq('user_id', user.id)
-    .eq('active', true)
     .not('product_id', 'is', null)
     .order('created_at', { ascending: false });
 

@@ -1,15 +1,75 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="robots" content="index,follow"><meta name="theme-color" content="#102b46">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b46">
+  <meta name="description" content="Get help with your Metups account, listings, or marketplace support.">
   <link rel="canonical" href="https://metups.com/support.html">
-  <title>Support Metups</title>
-  <style>html,body{height:100%;margin:0;font:16px system-ui,sans-serif;background:#f2f6fa;color:#102b46}.wrap{min-height:100%;display:grid;place-items:center;text-align:center}.card{background:#fff;padding:30px;border:1px solid #e1e8ef;border-radius:18px;max-width:360px;box-shadow:0 15px 45px #102b4612}.mark{font-size:2rem}a{color:#117568}</style>
-  <script>
-    const complete = new URLSearchParams(location.search).get('complete') === '1';
-    if (!complete) location.replace('/features/payments/checkout.html?purpose=support_tip');
-  </script>
+  <title>Help &amp; Support | Metups</title>
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="preload" href="/assets/css/font-awesome.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="/assets/css/font-awesome.css"></noscript>
+  <style>
+    .support-page { min-height:100vh; background:linear-gradient(150deg,#edf8f7 0%,#f4f7fb 52%,#fff 100%); padding:calc(var(--nav-height) + 30px) 18px 70px; }
+    .support-wrap { max-width:980px; margin:0 auto; }
+    .support-hero { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(220px,.8fr); gap:26px; align-items:center; padding:clamp(24px,5vw,48px); border-radius:24px; background:#102b46; color:#fff; overflow:hidden; }
+    .support-kicker { color:#70e1d0; font-weight:800; letter-spacing:.12em; text-transform:uppercase; font-size:.72rem; }
+    .support-hero h1 { color:#fff; font-size:clamp(2rem,5vw,3rem); line-height:1.05; margin:10px 0 12px; }
+    .support-hero p { max-width:560px; line-height:1.7; color:#d1dce6; margin:0 0 20px; }
+    .support-hero-art { min-height:190px; display:grid; place-items:center; border-left:1px solid #ffffff24; color:#69d9c8; font-size:6rem; }
+    .support-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:20px 0 30px; }
+    .support-card { background:#fff; border:1px solid var(--border); border-radius:16px; padding:20px; box-shadow:0 8px 24px #102b4609; }
+    .support-card h2 { font-size:1rem; margin:0 0 8px; }
+    .support-card p { color:var(--text-muted); font-size:.84rem; line-height:1.6; margin:0 0 12px; }
+    .support-card a { font-weight:700; }
+    .support-lower { display:grid; grid-template-columns:1.1fr .9fr; gap:16px; }
+    .support-faq { border-bottom:1px solid var(--border); padding:12px 0; }
+    .support-faq strong { display:block; font-size:.86rem; margin-bottom:4px; }
+    .support-faq p { margin:0; color:var(--text-muted); font-size:.82rem; line-height:1.55; }
+    @media(max-width:700px) { .support-hero { grid-template-columns:1fr; } .support-hero-art { display:none; } .support-grid,.support-lower { grid-template-columns:1fr; } }
+  </style>
 </head>
-<body><main class="wrap"><section class="card"><div class="mark">♥</div><h1>Thank you for supporting Metups</h1><p>Your contribution helps keep Zimbabwe’s marketplace growing.</p><a href="/">Return to Metups</a></section></main></body>
+<body>
+  <nav class="top-nav">
+    <a class="nav-icon-btn" href="/features/profile/menu.html" aria-label="Back to menu"><i class="fas fa-arrow-left"></i></a>
+    <div class="nav-logo" style="font-size:1.05rem;font-weight:800">Help &amp; Support</div>
+    <a href="/" class="nav-icon-btn" aria-label="Metups home"><i class="fas fa-home"></i></a>
+  </nav>
+  <main class="support-page">
+    <div class="support-wrap">
+      <section class="support-hero">
+        <div>
+          <div class="support-kicker">Metups care</div>
+          <h1 id="pageTitle">How can we help?</h1>
+          <p id="pageIntro">Find quick answers, reach the right team, or support the marketplace as it grows.</p>
+          <a class="btn btn-primary" href="/legal/contact.html" style="text-decoration:none"><i class="fas fa-life-ring"></i> Get help</a>
+        </div>
+        <div class="support-hero-art"><i class="fas fa-headset"></i></div>
+      </section>
+
+      <section class="support-grid" aria-label="Support options">
+        <article class="support-card"><h2>Account &amp; listings</h2><p>Help with signing in, managing your profile, or updating a listing.</p><a href="mailto:connect@metups.com">connect@metups.com</a></article>
+        <article class="support-card"><h2>Trust &amp; safety</h2><p>Report a suspicious listing, scam, or unsafe interaction.</p><a href="mailto:trust@metups.com">trust@metups.com</a></article>
+        <article class="support-card"><h2>Support Metups</h2><p>Contributions help keep the local marketplace available to everyone.</p><a class="btn btn-outline btn-sm" href="/features/payments/checkout.html?purpose=support_tip" style="text-decoration:none">Make a contribution</a></article>
+      </section>
+
+      <section class="support-lower">
+        <article class="support-card"><h2>Quick answers</h2>
+          <div class="support-faq"><strong>How do I reset my password?</strong><p>Open the login page, choose “Forgot password?” and follow the email instructions.</p></div>
+          <div class="support-faq"><strong>How do I report a listing?</strong><p>Use the Report listing option on the product page. For urgent safety issues, email our trust team.</p></div>
+          <div class="support-faq"><strong>The app will not load</strong><p>Check your connection, refresh the page, or open metups.com directly in your browser.</p></div>
+        </article>
+        <article class="support-card"><h2>Need more help?</h2><p>Tell us what happened and include the listing link or account email when relevant. Never send your password or verification code.</p><a class="btn btn-blue btn-block" href="/legal/contact.html" style="text-decoration:none"><i class="fas fa-envelope"></i> Contact Metups</a></article>
+      </section>
+    </div>
+  </main>
+  <script>
+    if (new URLSearchParams(location.search).get('complete') === '1') {
+      document.getElementById('pageTitle').textContent = 'Thank you for supporting Metups';
+      document.getElementById('pageIntro').textContent = 'Your contribution helps keep Zimbabwe’s marketplace growing.';
+    }
+  </script>
+  <script type="module" src="/assets/js/navigation.js"></script>
+</body>
 </html>

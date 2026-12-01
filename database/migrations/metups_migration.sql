@@ -18,7 +18,6 @@ CREATE EXTENSION IF NOT EXISTS "pg_trgm";   -- for fuzzy text search
 ALTER TABLE profiles
   ADD COLUMN IF NOT EXISTS phone         TEXT,
   ADD COLUMN IF NOT EXISTS phone_verified BOOLEAN NOT NULL DEFAULT false,
-  ADD COLUMN IF NOT EXISTS date_of_birth  DATE,
   ADD COLUMN IF NOT EXISTS country        TEXT    DEFAULT 'Zimbabwe',
   ADD COLUMN IF NOT EXISTS city           TEXT,
   -- JSON object: { email: true, sms: false, push: true }
@@ -49,11 +48,7 @@ ALTER TABLE products
   ADD COLUMN IF NOT EXISTS updated_at     TIMESTAMP WITH TIME ZONE DEFAULT now(),
   ADD COLUMN IF NOT EXISTS is_active      BOOLEAN   NOT NULL DEFAULT true; -- soft delete
 
--- make title/description/price NOT NULL (data quality)
-ALTER TABLE products
-  ALTER COLUMN title       SET NOT NULL,
-  ALTER COLUMN description SET NOT NULL,
-  ALTER COLUMN price       SET NOT NULL;
+-- Keep title, description, and price nullable as defined by the live schema.
 
 -- add price range constraint
 ALTER TABLE products
@@ -163,9 +158,11 @@ ALTER TABLE wishlists
 -- Prevent duplicate saves of the same product
 ALTER TABLE wishlists
   DROP CONSTRAINT IF EXISTS wishlists_unique_save;
-ALTER TABLE wishlists
-  ADD CONSTRAINT wishlists_unique_save
-    UNIQUE NULLS NOT DISTINCT (user_id, product_id);
+-- Allow multiple want alerts (product_id IS NULL) while still preventing
+-- duplicate saved products. PostgreSQL unique constraints allow multiple
+-- NULL product_ids unless NULLS NOT DISTINCT is specified.
+CREATE UNIQUE INDEX IF NOT EXISTS wishlists_unique_saved_product
+  ON wishlists(user_id, product_id) WHERE product_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_wishlists_user ON wishlists(user_id);
 
@@ -174,6 +171,8 @@ CREATE INDEX IF NOT EXISTS idx_wishlists_user ON wishlists(user_id);
 -- 8. REVIEWS — add constraints
 -- ────────────────────────────────────────────────────────────
 ALTER TABLE reviews
+  DROP CONSTRAINT IF EXISTS reviews_rating_range;
+ALTER TABLE reviews
   ADD CONSTRAINT reviews_rating_range CHECK (rating BETWEEN 1 AND 5);
 
 -- prevent double reviews for same transaction
@@ -181,9 +180,9 @@ ALTER TABLE reviews
   DROP CONSTRAINT IF EXISTS reviews_unique_per_product;
 ALTER TABLE reviews
   ADD CONSTRAINT reviews_unique_per_product
-    UNIQUE (reviewer_id, reviewee_id, product_id);
+    UNIQUE (reviewer_id, seller_id, product_id);
 
-CREATE INDEX IF NOT EXISTS idx_reviews_reviewee ON reviews(reviewee_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_seller ON reviews(seller_id);
 
 -- trigger: update seller's cached rating after review insert/update
 CREATE OR REPLACE FUNCTION update_seller_rating()
@@ -191,9 +190,9 @@ RETURNS TRIGGER LANGUAGE plpgsql AS $$
 BEGIN
   UPDATE profiles
   SET
-    rating_avg   = (SELECT ROUND(AVG(rating)::numeric, 2) FROM reviews WHERE reviewee_id = NEW.reviewee_id),
-    rating_count = (SELECT COUNT(*)                       FROM reviews WHERE reviewee_id = NEW.reviewee_id)
-  WHERE id = NEW.reviewee_id;
+    rating_avg   = (SELECT ROUND(AVG(rating)::numeric, 2) FROM reviews WHERE seller_id = NEW.seller_id),
+    rating_count = (SELECT COUNT(*)                       FROM reviews WHERE seller_id = NEW.seller_id)
+  WHERE id = NEW.seller_id;
   RETURN NEW;
 END;
 $$;
@@ -281,13 +280,8 @@ CREATE TRIGGER trg_notify_on_message
 
 
 -- ────────────────────────────────────────────────────────────
--- 10. CART — add quantity constraint
+-- 10. CART — enforce one row per saved product
 -- ────────────────────────────────────────────────────────────
-ALTER TABLE cart
-  DROP CONSTRAINT IF EXISTS cart_quantity_positive;
-ALTER TABLE cart
-  ADD CONSTRAINT cart_quantity_positive CHECK (quantity > 0);
-
 ALTER TABLE cart
   DROP CONSTRAINT IF EXISTS cart_unique_item;
 ALTER TABLE cart

@@ -14,13 +14,23 @@ test('single listing builder matches CTA URL shape and omits an absent image hea
   assert.deepEqual(payload, {
     messaging_product: 'whatsapp', to: '263700000000', type: 'interactive',
     interactive: {
-      type: 'cta_url', body: { text: '*Laptop*\n$300 · Good\n📍 Harare' },
+      type: 'cta_url', body: { text: '*Laptop*\n$300 · Good\n📍 Harare\nIs this still available?' },
       action: { name: 'cta_url', parameters: { display_text: 'Contact seller', url: contactLink(listing) } },
     },
   });
 
   const withImage = buildSingleListingPayload('263700000000', { ...listing, image_url: 'https://cdn.metups.com/laptop.jpg' });
   assert.deepEqual(withImage.interactive.header, { type: 'image', image: { link: 'https://cdn.metups.com/laptop.jpg' } });
+});
+
+test('WhatsApp seller contact prefill includes product details, page link and availability question', () => {
+  const link = new URL(contactLink({
+    id: 'product-123', title: 'Laptop', price: 300, condition: 'Good', city: 'Harare', seller_phone: '0784617009',
+  }));
+  assert.equal(link.pathname, '/263784617009');
+  assert.match(decodeURIComponent(link.searchParams.get('text')), /Laptop \(\$300, Good, Harare\)/);
+  assert.match(decodeURIComponent(link.searchParams.get('text')), /features\/products\/product.html\?id=product-123/);
+  assert.match(decodeURIComponent(link.searchParams.get('text')), /Is this still available\?/);
 });
 
 test('carousel builder matches card shape and uses placeholder images for missing photos', () => {
@@ -36,7 +46,7 @@ test('carousel builder matches card shape and uses placeholder images for missin
       action: { cards: listings.map((listing, card_index) => ({
         card_index, type: 'cta_url',
         header: { type: 'image', image: { link: listing.image_url || 'https://cdn.metups.com/placeholder.jpg' } },
-        body: { text: `*${listing.title}*\n$${listing.price} · ${listing.condition}\n📍 ${listing.city}` },
+        body: { text: `*${listing.title}*\n$${listing.price} · ${listing.condition}\n📍 ${listing.city}\nIs this still available?` },
         action: { name: 'cta_url', parameters: { display_text: 'Contact seller', url: contactLink(listing) } },
       })) },
     },

@@ -147,7 +147,7 @@
     // the server before issuing an admin session.
     const { data: profile } = await supabaseClient
       .from('profiles')
-      .select('role')
+      .select('admin_role, is_admin')
       .eq('id', data.user.id)
       .maybeSingle();
 
@@ -157,10 +157,28 @@
       .eq('id', data.user.id);
 
     sessionStorage.removeItem('admin_dashboard_accepted');
-    const openAdmin = profile?.role === 'admin' && window.confirm(
+    let openAdmin = false;
+    if (profile?.admin_role !== null && profile?.admin_role !== undefined) {
+      const { data: sessionResult, error: sessionError } = await supabaseClient.rpc('admin_mint_session', {
+        p_user_id: data.user.id,
+      });
+      if (sessionError || !sessionResult?.ok || !sessionResult.token) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Log In';
+        showMsg(msgDiv, sessionResult?.error || 'Could not open the admin session. Please try again.', 'error');
+        return;
+      }
+      sessionStorage.setItem('admin_token', sessionResult.token);
+      sessionStorage.setItem('admin_info', JSON.stringify(sessionResult.admin));
+      sessionStorage.setItem('admin_dashboard_accepted', '1');
+      openAdmin = true;
+    } else if (profile?.is_admin === true) {
+      // Transitional route for accounts still attached to legacy admin_users.
+      openAdmin = window.confirm(
       'This account has administrator access. Open the Admin Dashboard?\n\nChoose Cancel to continue to Metups as a normal user.',
-    );
-    if (openAdmin) sessionStorage.setItem('admin_dashboard_accepted', '1');
+      );
+      if (openAdmin) sessionStorage.setItem('admin_dashboard_accepted', '1');
+    }
     const destination = openAdmin ? '/admin/dashboard.html' : '/index.html';
 
     showMsg(msgDiv, openAdmin ? 'Administrator access confirmed. Opening dashboard…' : 'Login successful! Redirecting…', 'success');
@@ -169,12 +187,24 @@
 
   // ── Social providers ──
   window.signInWithProvider = async (provider) => {
+    sessionStorage.setItem('metups_oauth_login_pending', '1');
     const { error } = await supabaseClient.auth.signInWithOAuth({
       provider,
       options: { redirectTo: window.location.origin + '/index.html' }
     });
-    if (error) showMsg(document.getElementById('authMessage'), handleError(error), 'error');
+    if (error) {
+      sessionStorage.removeItem('metups_oauth_login_pending');
+      showMsg(document.getElementById('authMessage'), handleError(error), 'error');
+    }
   };
+
+  if (new URLSearchParams(location.search).get('oauth') === 'account-missing') {
+    showMsg(document.getElementById('authMessage'),
+      'No Metups account found for this email. Please <a href="./signup.html">sign up first</a>.', 'error');
+  } else if (new URLSearchParams(location.search).get('oauth') === 'cleanup-failed') {
+    showMsg(document.getElementById('authMessage'),
+      'No Metups account found for this email. Please <a href="./signup.html">sign up first</a>. The temporary OAuth account could not be removed; contact <a href="/legal/contact.html">support</a> if the issue continues.', 'error');
+  }
 
   // ── Helper ──
   function showMsg(el, msg, type) {

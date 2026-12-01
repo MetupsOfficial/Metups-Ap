@@ -1,3 +1,5 @@
+import { buildWhatsAppListingContact, normalizeSellerWhatsAppPhone } from '../../frontend/assets/js/whatsapp-contact.mjs';
+
 export function formatResults(results, criteria) {
   if (!results.length) {
     return formatZeroResults(criteria);
@@ -16,18 +18,14 @@ export function formatResults(results, criteria) {
 
 /** Normalize Zimbabwean seller numbers for WhatsApp click-to-chat URLs. */
 export function toWaNumber(raw) {
-  let digits = String(raw ?? '').replace(/\D/g, '');
-  if (digits.startsWith('263')) return digits;
-  if (digits.startsWith('0')) return `263${digits.slice(1)}`;
-  if (digits.length === 9) return `263${digits}`;
-  return digits;
+  return normalizeSellerWhatsAppPhone(raw);
 }
 
 export function contactLink(listing) {
-  const title = listing.title || 'this listing';
-  const price = listing.price != null ? listing.price : 'Price not listed';
-  const text = `Hi, I saw your ${title} ($${price}) on Metups. Is it still available?`;
-  return `https://wa.me/${toWaNumber(listing.seller_phone)}?text=${encodeURIComponent(text)}`;
+  const productUrl = listing.product_url || (listing.id
+    ? `https://metups.com/features/products/product.html?id=${encodeURIComponent(listing.id)}`
+    : 'https://metups.com/');
+  return buildWhatsAppListingContact(listing.seller_phone, listing, productUrl);
 }
 
 export function formatListingCardText(listing) {
@@ -35,7 +33,9 @@ export function formatListingCardText(listing) {
   const price = listing.price != null ? `$${listing.price}` : 'Price not listed';
   const condition = listing.condition || 'Condition not listed';
   const city = listing.city || listing.city_name || listing.location || 'Location not listed';
-  return `*${title}*\n${price} · ${condition}\n📍 ${city}`.slice(0, 160);
+  const description = truncate(String(listing.description || '').replace(/\s+/g, ' ').trim(), 220);
+  return [`*${title}*`, `${price} · ${condition}`, `📍 ${city}`, description, 'Is this still available?']
+    .filter(Boolean).join('\n').slice(0, 900);
 }
 
 export function buildSingleListingPayload(to, listing) {

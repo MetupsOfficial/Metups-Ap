@@ -35,7 +35,8 @@ let isRecording   = false;
  * createConversation()
  * Finds or creates a conversation between the current user (buyer)
  * and a seller for a specific product.
- * Sends an automatic "I'm interested" opening message on first create.
+ * Returns a new or existing product conversation. The product page prepares
+ * the editable first-contact draft in the chat composer.
  *
  * @param {string} productId  — UUID of the product being discussed
  * @param {string} sellerId   — UUID of the seller's profile
@@ -67,27 +68,6 @@ export async function createConversation(productId, sellerId) {
     .single();
 
   if (createError) throw createError;
-
-  // ── Fetch product title for opening message ──
-  const { data: product } = await supabaseClient
-    .from('products')
-    .select('title')
-    .eq('id', productId)
-    .maybeSingle();
-
-  // ── Send automated opening message ──
-  await supabaseClient.from('messages').insert({
-    conversation_id: newConv.id,
-    sender_id:       user.id,
-    content:         `Hi! I'm interested in your listing: "${product?.title ?? 'your item'}". Is it still available?`,
-    message_type:    'text',
-  });
-
-  // ── Update last_message_at on the conversation ──
-  await supabaseClient
-    .from('conversations')
-    .update({ last_message_at: new Date().toISOString(), unread_count: 1 })
-    .eq('id', newConv.id);
 
   return newConv.id;
 }

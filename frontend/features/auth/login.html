@@ -17,6 +17,14 @@
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="manifest" href="/pwa/manifest.json">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
+  <style>
+    .signup-required-overlay { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:20px; background:rgba(15,23,42,.58); backdrop-filter:blur(4px); }
+    .signup-required-card { width:min(100%, 410px); padding:30px 26px 24px; border-radius:20px; background:var(--white); box-shadow:0 24px 70px rgba(15,23,42,.28); text-align:center; animation:authCardIn .24s ease-out; }
+    .signup-required-icon { width:58px; height:58px; display:grid; place-items:center; margin:0 auto 16px; border-radius:18px; background:var(--teal-light, #e6faf6); color:var(--teal-dark, #087f70); font-size:1.45rem; }
+    .signup-required-card h2 { margin:0 0 9px; color:var(--text-dark); font-size:1.2rem; }
+    .signup-required-card p { margin:0 0 21px; color:var(--text-muted); font-size:.91rem; line-height:1.55; }
+    .signup-required-card .btn { width:100%; justify-content:center; }
+  </style>
 </head>
 <body>
 <div class="auth-page">
@@ -202,11 +210,9 @@
   };
 
   if (new URLSearchParams(location.search).get('oauth') === 'account-missing') {
-    showMsg(document.getElementById('authMessage'),
-      'No Metups account found for this email. Please <a href="./signup.html">sign up first</a>.', 'error');
+    showSignupRequiredPrompt();
   } else if (new URLSearchParams(location.search).get('oauth') === 'cleanup-failed') {
-    showMsg(document.getElementById('authMessage'),
-      'No Metups account found for this email. Please <a href="./signup.html">sign up first</a>. The temporary OAuth account could not be removed; contact <a href="/legal/contact.html">support</a> if the issue continues.', 'error');
+    showSignupRequiredPrompt(true);
   } else if (new URLSearchParams(location.search).get('oauth') === 'admin') {
     showAdminDashboardChoice(document.getElementById('authMessage'));
   } else if (new URLSearchParams(location.search).get('oauth') === 'admin-session-error') {
@@ -232,6 +238,25 @@
       sessionStorage.removeItem('admin_info');
       window.location.href = '/index.html';
     });
+  }
+
+  function showSignupRequiredPrompt(cleanupFailed = false) {
+    const overlay = document.createElement('div');
+    overlay.className = 'signup-required-overlay';
+    overlay.innerHTML = `
+      <section class="signup-required-card" role="alertdialog" aria-modal="true" aria-labelledby="signupRequiredTitle" aria-describedby="signupRequiredDescription">
+        <div class="signup-required-icon"><i class="fas fa-user-plus" aria-hidden="true"></i></div>
+        <h2 id="signupRequiredTitle">Metups account not found</h2>
+        <p id="signupRequiredDescription">This Google account isn’t registered with Metups yet. Create an account to continue.</p>
+        ${cleanupFailed ? '<p style="font-size:.78rem;margin-top:-12px">If signup says this email is already registered, contact <a href="/legal/contact.html">support</a>.</p>' : ''}
+        <button type="button" class="btn btn-primary" id="signupRequiredOk">OK</button>
+      </section>`;
+    document.body.appendChild(overlay);
+    const okButton = document.getElementById('signupRequiredOk');
+    okButton.addEventListener('click', () => {
+      window.location.href = './signup.html';
+    });
+    okButton.focus();
   }
 
   // ── Helper ──

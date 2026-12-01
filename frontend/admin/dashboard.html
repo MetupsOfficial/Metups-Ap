@@ -1666,8 +1666,7 @@ async function issueAdminSessionFromAccount() {
     return false;
   }
 
-  // Prefer role-only profile admins; this path does not require an
-  // admin_users row. Keep the legacy bridge below during the transition.
+  // Administrator access is assigned and verified through profiles.admin_role.
   try {
     const minted = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_mint_session`, {
       method: 'POST',
@@ -1686,28 +1685,10 @@ async function issueAdminSessionFromAccount() {
       return true;
     }
   } catch (error) {
-    console.warn('Role-based admin session mint failed; trying legacy bridge:', error);
+    console.warn('Could not mint a profile-based admin session:', error);
   }
-
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_issue_session_from_account`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${session.access_token}`,
-    },
-    body: '{}',
-  });
-  const result = await response.json().catch(() => null);
-  if (!response.ok || !result?.ok) {
-    window.location.replace('/index.html');
-    return false;
-  }
-
-  sessionStorage.setItem('admin_token', result.token);
-  sessionStorage.setItem('admin_info', JSON.stringify(result.admin));
-  token = result.token;
-  return true;
+  window.location.replace('/index.html');
+  return false;
 }
 
 // ── Auth ──────────────────────────────────────────────────────────

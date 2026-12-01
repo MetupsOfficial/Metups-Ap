@@ -147,7 +147,7 @@
     // the server before issuing an admin session.
     const { data: profile } = await supabaseClient
       .from('profiles')
-      .select('admin_role, is_admin')
+      .select('admin_role')
       .eq('id', data.user.id)
       .maybeSingle();
 
@@ -172,12 +172,6 @@
       sessionStorage.setItem('admin_info', JSON.stringify(sessionResult.admin));
       sessionStorage.setItem('admin_dashboard_accepted', '1');
       openAdmin = true;
-    } else if (profile?.is_admin === true) {
-      // Transitional route for accounts still attached to legacy admin_users.
-      openAdmin = window.confirm(
-      'This account has administrator access. Open the Admin Dashboard?\n\nChoose Cancel to continue to Metups as a normal user.',
-      );
-      if (openAdmin) sessionStorage.setItem('admin_dashboard_accepted', '1');
     }
     const destination = openAdmin ? '/admin/dashboard.html' : '/index.html';
 

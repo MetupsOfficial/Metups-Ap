@@ -25,9 +25,6 @@
     .signup-required-card p { margin:0 0 21px; color:var(--text-muted); font-size:.91rem; line-height:1.55; }
     .signup-required-card .btn { width:100%; justify-content:center; }
     .social-login-options { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-    .social-login-button { position:relative; display:flex; align-items:center; justify-content:center; gap:9px; min-height:46px; padding:10px 12px; }
-    .social-login-button > svg { position:static; display:block; width:18px; height:18px; flex:none; }
-    .social-login-button > span { line-height:1; }
   </style>
 </head>
 <body>
@@ -86,7 +83,7 @@
 
     <!-- Social login -->
     <div class="social-login-options">
-      <button type="button" onclick="signInWithProvider('google')" class="btn btn-outline social-login-button">
+      <button type="button" onclick="signInWithProvider('google')" class="btn btn-outline social-login-button brand-google">
         <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
           <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5h6.7c3.9-3.6 6-8.8 6-14.9Z"/>
           <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.7-5c-1.8 1.2-4 1.9-6.8 1.9-5.2 0-9.6-3.5-11.2-8.2H5.9v5.2A20 20 0 0 0 24 44Z"/>
@@ -95,7 +92,7 @@
         </svg>
         <span>Google</span>
       </button>
-      <button type="button" onclick="signInWithProvider('facebook')" class="btn btn-outline social-login-button">
+      <button type="button" onclick="signInWithProvider('facebook')" class="btn btn-outline social-login-button brand-facebook">
         <svg viewBox="0 0 320 512" aria-hidden="true" focusable="false">
           <path fill="#1877F2" d="M279.14 288l14.22-92.66h-88.91v-60.13c0-25.35 12.42-50.06 52.24-50.06H297V6.26S260.43 0 225.36 0C152.77 0 105.47 44.38 105.47 124.72v70.62H25.79V288h79.68v224h98.98V288z"/>
         </svg>

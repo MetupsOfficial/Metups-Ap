@@ -959,18 +959,61 @@ ul, ol  { list-style: none; }
 }
 .btn-outline:hover { border-color: var(--teal); color: var(--teal); background: #EFF6F3; }
 
-.btn-whatsapp {
-  background: #25D366;
-  color: #fff;
+.social-login-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-width: 1px;
+}
+.social-login-button > svg {
+  position: static;
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.social-login-button > i {
+  font-size: 18px;
+  line-height: 1;
+}
+.social-login-button > span { line-height: 1; }
+
+.social-login-button.brand-google:hover,
+.social-login-button.brand-google:focus-visible,
+.social-login-button.brand-google:active {
+  color: #C77700;
+  background: #FFF4D6;
+  border-color: #F4A900;
+  box-shadow: 0 0 0 3px rgba(244, 169, 0, .16);
+}
+.social-login-button.brand-google:focus-visible { outline: 2px solid #F4A900; outline-offset: 2px; }
+.social-login-button.brand-facebook:hover,
+.social-login-button.brand-facebook:focus-visible,
+.social-login-button.brand-facebook:active {
+  color: #145DBF;
+  background: #EAF2FF;
+  border-color: #1877F2;
+  box-shadow: 0 0 0 3px rgba(24, 119, 242, .16);
+}
+.social-login-button.brand-facebook:focus-visible { outline: 2px solid #1877F2; outline-offset: 2px; }
+.social-login-button.brand-whatsapp {
+  color: #128C4A;
+  background: #F0FBF4;
+  border-color: #B8E8CA;
+}
+.social-login-button.brand-whatsapp:hover,
+.social-login-button.brand-whatsapp:focus-visible,
+.social-login-button.brand-whatsapp:active {
+  color: #087A3C;
+  background: #DDF7E6;
   border-color: #25D366;
-  box-shadow: none;
+  box-shadow: 0 0 0 3px rgba(37, 211, 102, .17);
 }
-.btn-whatsapp:hover,
-.btn-whatsapp:focus-visible {
-  background: #1ebe5d;
-  color: #fff;
-  border-color: #1ebe5d;
-}
+.social-login-button.brand-whatsapp:focus-visible { outline: 2px solid #25D366; outline-offset: 2px; }
 
 .btn-teal {
   background: var(--teal);

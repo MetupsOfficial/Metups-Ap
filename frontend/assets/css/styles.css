@@ -959,6 +959,19 @@ ul, ol  { list-style: none; }
 }
 .btn-outline:hover { border-color: var(--teal); color: var(--teal); background: #EFF6F3; }
 
+.btn-whatsapp {
+  background: #25D366;
+  color: #fff;
+  border-color: #25D366;
+  box-shadow: none;
+}
+.btn-whatsapp:hover,
+.btn-whatsapp:focus-visible {
+  background: #1ebe5d;
+  color: #fff;
+  border-color: #1ebe5d;
+}
+
 .btn-teal {
   background: var(--teal);
   color: var(--white);

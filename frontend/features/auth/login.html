@@ -11,7 +11,7 @@
   <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Login | Metups"><meta name="twitter:description" content="Sign in to your Metups account to manage listings, messages and saved items."><meta name="twitter:image" content="https://metups.com/assets/icons/og-image.jpg">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
 
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/css/font-awesome.css">
   <script src="/assets/js/runtime-config.js"></script>
   <script src="/assets/js/supabase.min.js"></script>
   <link rel="stylesheet" href="/assets/css/styles.css">
@@ -24,6 +24,10 @@
     .signup-required-card h2 { margin:0 0 9px; color:var(--text-dark); font-size:1.2rem; }
     .signup-required-card p { margin:0 0 21px; color:var(--text-muted); font-size:.91rem; line-height:1.55; }
     .signup-required-card .btn { width:100%; justify-content:center; }
+    .social-login-options { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .social-login-button { position:relative; display:flex; align-items:center; justify-content:center; gap:9px; min-height:46px; padding:10px 12px; }
+    .social-login-button > svg { position:static; display:block; width:18px; height:18px; flex:none; }
+    .social-login-button > span { line-height:1; }
   </style>
 </head>
 <body>
@@ -81,12 +85,21 @@
     <div class="auth-divider">or continue with</div>
 
     <!-- Social login -->
-    <div style="display:flex;gap:8px">
-      <button onclick="signInWithProvider('google')" class="btn btn-outline" style="flex:1;justify-content:center;gap:6px">
-        <i class="fab fa-google" style="color:#DB4437"></i> Google
+    <div class="social-login-options">
+      <button type="button" onclick="signInWithProvider('google')" class="btn btn-outline social-login-button">
+        <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5h6.7c3.9-3.6 6-8.8 6-14.9Z"/>
+          <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.7-5c-1.8 1.2-4 1.9-6.8 1.9-5.2 0-9.6-3.5-11.2-8.2H5.9v5.2A20 20 0 0 0 24 44Z"/>
+          <path fill="#FBBC05" d="M12.8 27.9a12 12 0 0 1 0-7.8v-5.2H5.9a20 20 0 0 0 0 18.2l6.9-5.2Z"/>
+          <path fill="#EA4335" d="M24 11.9c3 0 5.7 1 7.8 3.1l5.9-5.9C34.1 5.8 29.5 4 24 4A20 20 0 0 0 5.9 14.9l6.9 5.2c1.6-4.7 6-8.2 11.2-8.2Z"/>
+        </svg>
+        <span>Google</span>
       </button>
-      <button onclick="signInWithProvider('facebook')" class="btn btn-outline" style="flex:1;justify-content:center;gap:6px">
-        <i class="fab fa-facebook-f" style="color:#1877F2"></i> Facebook
+      <button type="button" onclick="signInWithProvider('facebook')" class="btn btn-outline social-login-button">
+        <svg viewBox="0 0 320 512" aria-hidden="true" focusable="false">
+          <path fill="#1877F2" d="M279.14 288l14.22-92.66h-88.91v-60.13c0-25.35 12.42-50.06 52.24-50.06H297V6.26S260.43 0 225.36 0C152.77 0 105.47 44.38 105.47 124.72v70.62H25.79V288h79.68v224h98.98V288z"/>
+        </svg>
+        <span>Facebook</span>
       </button>
     </div>
 

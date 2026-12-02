@@ -13,7 +13,7 @@ export function isExplicitProductSearch(message) {
 }
 
 /** Validate and canonicalize untrusted provider output before routing it. */
-export function validateConversationResult(result, message) {
+export function validateConversationResult(result, message, context = {}) {
   if (!result || typeof result !== 'object' || !CONVERSATION_INTENTS.includes(result.intent)) return null;
   if (!Number.isFinite(result.confidence) || result.confidence < 0 || result.confidence > 1) return null;
 
@@ -40,12 +40,18 @@ export function validateConversationResult(result, message) {
 
   if (
     typeof extracted.category === 'string' &&
-    CONVERSATION_INTENTS.includes(extracted.category.toLowerCase())
+    (CONVERSATION_INTENTS.includes(extracted.category.toLowerCase()) ||
+      /^(?:new|used|second[- ]hand|pre[- ]owned)$/i.test(extracted.category.trim()))
   ) return null;
 
   if (isExplicitProductSearch(message) && result.intent !== 'search_product') {
     return null;
   }
+
+  const groundingText = `${message ?? ''} ${JSON.stringify(context)}`.toLowerCase();
+  if (extracted.category !== null && !isGroundedCategory(extracted.category, groundingText)) return null;
+  if (extracted.location !== null && !isGroundedPhrase(extracted.location, groundingText)) return null;
+  if (extracted.budget_max !== null && !containsNumber(groundingText, extracted.budget_max)) return null;
 
   const statusOnlyCondition = typeof extracted.condition === 'string'
     && /^(?:used|second[- ]hand|pre[- ]owned)$/i.test(extracted.condition.trim());
@@ -57,6 +63,7 @@ export function validateConversationResult(result, message) {
   if (extracted.condition !== null && condition === null && !statusOnlyCondition) {
     return null;
   }
+  if (condition !== null && !isGroundedCondition(condition, groundingText)) return null;
 
   return {
     ...result,
@@ -65,6 +72,50 @@ export function validateConversationResult(result, message) {
       condition,
     },
   };
+}
+
+function isGroundedCategory(category, text) {
+  const normalized = category.toLowerCase().trim();
+  if (isGroundedPhrase(normalized, text)) return true;
+  const aliases = {
+    smartphone: ['phone', 'mobile', 'cellphone'],
+    phone: ['smartphone', 'mobile', 'cellphone'],
+    television: ['tv'],
+    tv: ['television'],
+    refrigerator: ['fridge'],
+    fridge: ['refrigerator'],
+    couch: ['sofa'],
+    sofa: ['couch'],
+    automobile: ['car'],
+    car: ['automobile'],
+    'washing machine': ['washer'],
+    washer: ['washing machine'],
+  };
+  return (aliases[normalized] ?? []).some(alias => isGroundedPhrase(alias, text));
+}
+
+function isGroundedPhrase(value, text) {
+  const words = value.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  return words.length > 0 && words.every(word => new RegExp(`\\b${escapeRegExp(word)}\\b`, 'i').test(text));
+}
+
+function containsNumber(text, expected) {
+  return [...text.matchAll(/\d+(?:,\d{3})*(?:\.\d+)?/g)]
+    .some(match => Number(match[0].replaceAll(',', '')) === expected);
+}
+
+function isGroundedCondition(condition, text) {
+  const patterns = {
+    New: /\b(?:brand[ -])?new\b/i,
+    'Like-New': /\blike[ -]new\b/i,
+    Fair: /\bfair\b/i,
+    'Needs Repair': /\bneeds? repair\b/i,
+  };
+  return patterns[condition]?.test(text) ?? false;
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function nullableString(value) {

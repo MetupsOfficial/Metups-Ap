@@ -50,18 +50,12 @@ export function buildConversationTaskInput(
 }
 
 export async function processConversation(input: AIInput): Promise<AIResult> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const currentInput = buildConversationTaskInput(input, attempt);
-
-    const result = await processAI('conversation', currentInput);
-    const valid = validateConversationResult(result, input.message);
-
-    if (valid) {
-      return valid;
-    }
-  }
-
-  return unknownConversationResult();
+  const currentInput = buildConversationTaskInput(input);
+  return processAI(
+    'conversation',
+    currentInput,
+    result => validateConversationResult(result, input.message, input.context),
+  );
 }
 
 export function unknownConversationResult(): AIResult {

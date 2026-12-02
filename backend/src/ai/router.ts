@@ -51,27 +51,30 @@ export function configureAI(configuration: AIConfiguration): void {
 
   const providers: ProviderRegistration[] = [];
 
-  if (isLocalConfigured(configuration)) {
-    providers.push({ provider: localLlamaProvider, tasks: CONVERSATION_TASKS });
-  }
-
+  // Accuracy-first ordering for conversation and search classification.
+  // Registration helpers skip providers that are not fully configured.
+  addCompatibleProvider(providers, configuration.openAIFast);
+  addCompatibleProvider(providers, configuration.mistralStrong);
+  addCompatibleProvider(providers, configuration.groqReasoning);
+  addCompatibleProvider(providers, configuration.openAINano);
+  addCompatibleProvider(providers, configuration.mistralFast);
   addWorkersAIProvider(providers, 'cloudflare_workers_ai_glm', configuration.workersAI,
     configuration.workersAIGlmModel, configuration.workersAITimeoutMs);
-  addWorkersAIProvider(providers, 'cloudflare_workers_ai_gemma', configuration.workersAI,
-    configuration.workersAIGemmaModel, configuration.workersAITimeoutMs);
-
-  addCompatibleProvider(providers, configuration.groqFast);
-  addCompatibleProvider(providers, configuration.groqReasoning);
 
   if (isGeminiConfigured(configuration)) {
     providers.push({ provider: geminiProvider, tasks: GEMINI_TASKS });
   }
 
-  addCompatibleProvider(providers, configuration.mistralFast);
-  addCompatibleProvider(providers, configuration.mistralStrong);
-  addCompatibleProvider(providers, configuration.openAIFast);
-  addCompatibleProvider(providers, configuration.openAINano);
+  addWorkersAIProvider(providers, 'cloudflare_workers_ai_gemma', configuration.workersAI,
+    configuration.workersAIGemmaModel, configuration.workersAITimeoutMs);
   addCompatibleProvider(providers, configuration.cerebrasFast);
+  addCompatibleProvider(providers, configuration.groqFast);
+
+  // Keep the local Llama provider as the final fallback. It can still handle
+  // conversation and buyer-search tasks when every earlier provider fails.
+  if (isLocalConfigured(configuration)) {
+    providers.push({ provider: localLlamaProvider, tasks: CONVERSATION_TASKS });
+  }
 
   configuredProviders = providers;
 }
@@ -80,7 +83,11 @@ export function configureAI(configuration: AIConfiguration): void {
  * Uses sequential failover: one short retry for 429/503, then the next
  * healthy provider. It never fans a buyer message out to several providers.
  */
-export async function processAI(task: AITask, input: AIInput): Promise<AIResult> {
+export async function processAI(
+  task: AITask,
+  input: AIInput,
+  validate?: (result: AIResult) => AIResult | null,
+): Promise<AIResult> {
   const candidates = configuredProviders.filter(candidate => candidate.tasks.includes(task));
   if (candidates.length === 0) throw new Error(`No AI provider configured for task: ${task}`);
 
@@ -96,8 +103,17 @@ export async function processAI(task: AITask, input: AIInput): Promise<AIResult>
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const result = await provider.process(task, input);
+        const accepted = validate ? validate(result) : result;
+        if (!accepted) {
+          lastError = new Error(`${provider.name} returned a result that failed task validation`);
+          console.warn(JSON.stringify({
+            event: 'ai.provider_rejected', task, provider: provider.name,
+            reason: 'task_validation_failed',
+          }));
+          break;
+        }
         markProviderSuccess(provider.name);
-        return result;
+        return accepted;
       } catch (error) {
         lastError = error;
         const kind = classifyProviderFailure(error);

@@ -5,7 +5,7 @@ export function formatResults(results, criteria) {
     return formatZeroResults(criteria);
   }
 
-  const intro = `I found ${results.length} ${searchLabel(criteria)} match${results.length === 1 ? '' : 'es'}${locationPhrase(criteria)}.`;
+  const intro = `Here ${results.length === 1 ? 'is' : 'are'} ${results.length} ${searchLabel(criteria)} match${results.length === 1 ? '' : 'es'}${locationPhrase(criteria)}:`;
   const lines = results.map((item, index) => {
     const price = item.price != null ? `$${item.price}` : 'Price not listed';
     const details = [item.location || item.city_name, item.condition].filter(Boolean).join(' · ');
@@ -13,7 +13,7 @@ export function formatResults(results, criteria) {
     return `${numberEmoji(index + 1)} ${item.title || 'Untitled listing'} — ${price}\n   ${details ? `📍 ${details}` : '📍 Location not listed'}${sellerTrust ? `\n   ${sellerTrust}` : ''}`;
   });
 
-  return [intro, ...lines, 'Reply with a number to contact a seller, or tell me if you would like a different town, budget, or product.'].join('\n\n');
+  return [intro, ...lines, 'Reply with a number to see a listing, or tell me what you would like to change.'].join('\n\n');
 }
 
 /** Normalize Zimbabwean seller numbers for WhatsApp click-to-chat URLs. */
@@ -99,28 +99,28 @@ function isHttpsUrl(value) {
 export function formatZeroResults(criteria) {
   const budget = criteria.budgetMax != null ? ` under $${criteria.budgetMax}` : '';
   return [
-    `I could not find an active ${searchLabel(criteria)} listing${budget}${locationPhrase(criteria)} just now.`,
-    'Would you like me to try a higher budget, another town, or a similar product?',
+    `I could not find an active ${searchLabel(criteria)} listing${budget}${locationPhrase(criteria)} right now.`,
+    'Want to try another town, raise the budget, or look for something similar?',
   ].join('\n\n');
 }
 
 /** The active filters matched before, but every matching listing was shown. */
 export function formatSearchExhausted(criteria) {
   return [
-    `That is everything I could find for ${searchLabel(criteria)}${locationPhrase(criteria)}.`,
-    'If you want, I can try a different town, a higher budget, or another product.',
+    `That is all the ${searchLabel(criteria)} I found${locationPhrase(criteria)}.`,
+    'I can look in another town, adjust your budget, or search for a different product.',
   ].join('\n\n');
 }
 
 export function formatSearchClarification(criteria, pendingQuestion) {
   if (pendingQuestion === 'category') {
-    return 'What kind of product are you looking for? For example, you can say “a fridge” or “a laptop”.';
+    return 'What would you like to find? For example, a fridge or a laptop.';
   }
   if (pendingQuestion === 'location') {
     const budget = criteria.budgetMax != null ? ` under $${criteria.budgetMax}` : '';
-    return `Got it — ${searchLabel(criteria)}${budget}. Which town should I search in? For example, Harare or Bulawayo.`;
+    return `Got it, ${searchLabel(criteria)}${budget}. Which town should I check? For example, Harare or Bulawayo.`;
   }
-  return 'Tell me a little more about what you are looking for.';
+  return 'Tell me a little more about what you have in mind, and I will narrow it down.';
 }
 
 export function formatCarouselSearchIntro(criteria, resultCount) {
@@ -132,19 +132,19 @@ export function formatCarouselSearchIntro(criteria, resultCount) {
 }
 
 export function formatHelp() {
-  return 'Tell me what you are looking for, such as “laptop under $300 in Harare”. I can also help you compare towns or find cheaper options.';
+  return 'Tell me what you need and where, for example “a laptop under $300 in Harare”. You can also ask for a lower price or another town.';
 }
 
 export function formatGreeting() {
-  return 'Hi! What are you looking for today? You can say something like “a laptop in Harare” or “a fridge under $100”.';
+  return 'Hi! What can I help you find? Try “a laptop in Harare” or “a fridge under $100”.';
 }
 
 export function formatSearchCancelled() {
-  return 'Your current search has been cleared. Tell me what you would like to find next.';
+  return 'All right, I cleared that search. What would you like to look for now?';
 }
 
 export function formatUnknownRequest() {
-  return 'I can help you find products on Metups. Tell me the item and town you have in mind, for example: “phone under $200 in Harare”.';
+  return 'I can help you find products on Metups. What item and town should I search? For example, “a phone under $200 in Harare”.';
 }
 
 export function formatError() {
@@ -160,9 +160,9 @@ export function formatSellerWebsiteRedirect(publicBaseUrl) {
 export function formatSelectedProduct(product, productUrl, sellerChatUrl) {
   const price = product.price != null ? `$${product.price}` : 'Price not listed';
   const whatsappOption = sellerChatUrl
-    ? `1. Message ${product.seller?.full_name || 'the seller'} on WhatsApp: ${sellerChatUrl}`
-    : '1. The seller has not provided a WhatsApp contact.';
-  return `You selected “${product.title}” — ${price}.\n\n${whatsappOption}\n2. Chat on Metups: ${productUrl}\n\nReply REPORT to flag this listing, or tell me what to search for next.`;
+    ? `Contact ${product.seller?.full_name || 'the seller'} on WhatsApp: ${sellerChatUrl}`
+    : 'This seller has not added a WhatsApp number.';
+  return `Good choice — “${product.title}” is ${price}.\n\n${whatsappOption}\nYou can also view the listing and message the seller on Metups: ${productUrl}\n\nReply REPORT if anything looks wrong, or tell me what else you would like to find.`;
 }
 
 export function formatInvalidSelection() {

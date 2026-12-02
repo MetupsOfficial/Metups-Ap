@@ -964,20 +964,20 @@ ul, ol  { list-style: none; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  min-height: 46px;
-  padding: 10px 12px;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 10px;
   border-width: 1px;
 }
 .social-login-button > svg {
   position: static;
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex: none;
 }
 .social-login-button > i {
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1;
 }
 .social-login-button > span { line-height: 1; }

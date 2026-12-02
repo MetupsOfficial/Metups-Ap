@@ -295,10 +295,8 @@ async function detectLocation() {
     }
 
     // ── Step 2: Create auth user ──────────────────────────────────────
-    // When email confirmation is ON, Supabase sends a verification email.
-    // The free tier allows only 2 emails/hour — configure a custom SMTP
-    // provider in Supabase → Authentication → Email Settings to remove
-    // this limit (Resend is free and works perfectly).
+    // When email confirmation is on, Supabase Auth must be able to deliver
+    // the verification email through its configured SMTP provider.
     let data, error;
     try {
       ({ data, error } = await supabaseClient.auth.signUp({
@@ -310,9 +308,7 @@ async function detectLocation() {
       btn.disabled = false;
       btn.innerHTML = '<i class="fas fa-user-plus"></i> Create Account';
       showMsg(msgDiv,
-        '⚠️ Could not send your confirmation email. ' +
-        'This usually means the hourly email limit (2/hour on free tier) has been hit. ' +
-        'Please wait an hour and try again.',
+        '⚠️ We could not reach the signup service. Please check your connection and try again.',
         'error');
       return;
     }
@@ -343,6 +339,8 @@ async function detectLocation() {
         msg = '⚠️ That email address is not valid.';
       } else if (error.message?.includes('Password should be')) {
         msg = '⚠️ Password is too weak — use at least 8 characters.';
+      } else if (/error sending confirmation email/i.test(error.message || '')) {
+        msg = '⚠️ Metups could not send your verification email. Please try again later. If this continues, contact support.';
       } else {
         msg = '⚠️ ' + handleError(error, 'Signup');
       }

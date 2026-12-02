@@ -8,7 +8,7 @@ import { buildSearchCriteria, searchProducts } from './search-service.js';
 import { isMoreResultsRequest, isSearchRefinementRequest, refineSearchCriteria } from './search-refinement-service.js';
 import { rankProducts } from './ranking-service.js';
 import { formatCarouselSearchIntro, formatGreeting, formatHelp, formatInvalidSelection, formatResults, formatSearchCancelled, formatSearchClarification, formatSearchExhausted, formatSelectedProduct, formatSellerWebsiteRedirect, formatUnknownRequest } from '../utils/formatter.js';
-import { sendResults, sendWhatsAppMessage } from '../services/whatsappService.js';
+import { sendResults, sendWhatsAppImageMessage, sendWhatsAppMessage } from '../services/whatsappService.js';
 import { clearBuyerSearchContext, productShareUrl, resolveBuyerSearchStep, sellerWhatsAppUrl } from './buyer-selection-service.js';
 import { consumePhoneRateLimit } from './rate-limit-service.js';
 import { runWorkersAIBenchmark, isWorkersAIModel, } from './ai/providers/workersAI';
@@ -510,6 +510,8 @@ async function processInboundMessages(
     let reply: string | null = null;
     let replyType: string | null = null;
     let resultListings: Array<Record<string, any>> | null = null;
+    let selectedProductImageUrl: string | null = null;
+    let selectedProductImageCaption: string | null = null;
     let pendingSearchState: {
       criteria: Record<string, unknown>;
       results: Array<Record<string, any>>;
@@ -548,7 +550,7 @@ async function processInboundMessages(
       } else {
         const { data: product, error } = await supabase
           .from('products')
-          .select('id,title,price,seller:profiles!seller_id(id,full_name,phone)')
+          .select('id,title,price,condition,location,city_name,product_images(image_url,image_order),seller:profiles!seller_id(id,full_name,phone)')
           .eq('id', buyerStep.selection.productId)
           .eq('is_active', true)
           .eq('sold', false)
@@ -557,10 +559,20 @@ async function processInboundMessages(
           reply = 'That listing is no longer available. Please run the search again.';
           replyType = 'product_unavailable';
         } else {
+          const productUrl = productShareUrl(env.METUPS_PUBLIC_URL, product.id);
+          selectedProductImageCaption = `${product.title || 'Metups listing'}${product.price != null ? ` · $${product.price}` : ''}`;
+          const imageRows = Array.isArray(product.product_images) ? product.product_images : [];
+          const storedImage = imageRows.find((image: any) => typeof image?.image_url === 'string')?.image_url?.trim();
+          if (storedImage && /^https:\/\//i.test(storedImage)) {
+            selectedProductImageUrl = storedImage;
+          } else if (storedImage && !/^[a-z][a-z0-9+.-]*:/i.test(storedImage)) {
+            const publicUrl = supabase.storage.from('product_images').getPublicUrl(storedImage).data?.publicUrl;
+            selectedProductImageUrl = typeof publicUrl === 'string' && /^https:\/\//i.test(publicUrl) ? publicUrl : null;
+          }
           reply = formatSelectedProduct(
             product,
-            productShareUrl(env.METUPS_PUBLIC_URL, product.id),
-            sellerWhatsAppUrl(product.seller?.[0]?.phone, product.title),
+            productUrl,
+            sellerWhatsAppUrl(product.seller?.[0]?.phone, product.title, productUrl),
           );
           replyType = 'product_selected';
           sessionState = {
@@ -680,8 +692,17 @@ async function processInboundMessages(
             resultListings.length,
           ),
         });
+      } else {
+        if (selectedProductImageUrl) {
+          try {
+            await sendWhatsAppImageMessage(message.phone, selectedProductImageUrl, selectedProductImageCaption, env);
+          } catch (imageError) {
+            log({ timestamp: new Date().toISOString(), correlationId: requestId, route: '/webhook', status: 502,
+              event: 'product.image_send_failed', error: imageError instanceof Error ? imageError.message : 'Unknown error' });
+          }
+        }
+        await sendWhatsAppMessage(message.phone, reply, env);
       }
-      else await sendWhatsAppMessage(message.phone, reply, env);
       if (pendingSearchState) {
         const search = buildSearchContext(
           pendingSearchState.criteria,

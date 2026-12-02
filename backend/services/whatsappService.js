@@ -1,5 +1,5 @@
 import { logEvent } from '../utils/logger.js';
-import { buildCarouselPayload, buildSingleListingPayload, contactLink } from '../utils/formatter.js';
+import { buildCarouselPayload, buildImageListingPayload, buildSingleListingPayload, contactLink } from '../utils/formatter.js';
 
 export function buildWhatsAppMessagePayload(to, text) {
   return {
@@ -13,6 +13,17 @@ export function buildWhatsAppMessagePayload(to, text) {
 export async function sendWhatsAppMessage(to, text, env = {}, dependencies = {}) {
   if (!to || !text) throw new Error('Recipient and message body are required');
   return sendPayload(to, buildWhatsAppMessagePayload(to, text), env, dependencies);
+}
+
+export async function sendWhatsAppImageMessage(to, imageUrl, caption, env = {}, dependencies = {}) {
+  if (!to || !/^https:\/\//i.test(String(imageUrl || ''))) throw new Error('Recipient and public HTTPS image URL are required');
+  const payload = {
+    messaging_product: 'whatsapp',
+    to,
+    type: 'image',
+    image: { link: imageUrl, ...(caption ? { caption: String(caption).slice(0, 1024) } : {}) },
+  };
+  return sendPayload(to, payload, env, dependencies);
 }
 
 /** Send one rich search result message, with progressively simpler fallbacks. */
@@ -34,9 +45,12 @@ export async function sendResults(env, to, listings, dependencies = {}, options 
   try {
     const sent = [];
     for (const listing of limited) {
-      sent.push(await sendPayload(to, buildSingleListingPayload(to, { ...listing, image_url: null }), env, dependencies));
+      const fallbackPayload = typeof listing.image_url === 'string' && /^https:\/\//i.test(listing.image_url)
+        ? buildImageListingPayload(to, listing)
+        : buildSingleListingPayload(to, { ...listing, image_url: null });
+      sent.push(await sendPayload(to, fallbackPayload, env, dependencies));
     }
-    return { ok: true, fallback: 'single_without_image', sent };
+    return { ok: true, fallback: 'image_messages', sent };
   } catch (fallbackError) {
     logEvent('WhatsApp result fallback failed; sending plain text', {
       request_id: fallbackError.requestId ?? null,

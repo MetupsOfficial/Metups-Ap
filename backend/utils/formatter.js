@@ -25,7 +25,7 @@ export function contactLink(listing) {
   const productUrl = listing.product_url || (listing.id
     ? `https://metups.com/features/products/product.html?id=${encodeURIComponent(listing.id)}`
     : 'https://metups.com/');
-  return buildWhatsAppListingContact(listing.seller_phone, listing, productUrl);
+  return buildWhatsAppListingContact(listing.seller_phone, listing, productUrl) || productUrl;
 }
 
 export function formatListingCardText(listing) {
@@ -33,9 +33,7 @@ export function formatListingCardText(listing) {
   const price = listing.price != null ? `$${listing.price}` : 'Price not listed';
   const condition = listing.condition || 'Condition not listed';
   const city = listing.city || listing.city_name || listing.location || 'Location not listed';
-  const description = truncate(String(listing.description || '').replace(/\s+/g, ' ').trim(), 220);
-  return [`*${title}*`, `${price} · ${condition}`, `📍 ${city}`, description, 'Is this still available?']
-    .filter(Boolean).join('\n').slice(0, 900);
+  return `*${title}*\n${price} · ${condition}\n📍 ${city}`.slice(0, 160);
 }
 
 export function buildSingleListingPayload(to, listing) {
@@ -49,6 +47,18 @@ export function buildSingleListingPayload(to, listing) {
     parameters: { display_text: 'Contact seller', url: contactLink(listing) },
   };
   return { messaging_product: 'whatsapp', to, type: 'interactive', interactive };
+}
+
+/** Image-first fallback that keeps the actual listing photo visible in WhatsApp. */
+export function buildImageListingPayload(to, listing) {
+  if (!isHttpsUrl(listing.image_url)) throw new Error('Listing image must be a public HTTPS URL');
+  const caption = `${formatListingCardText(listing)}\nContact seller: ${contactLink(listing)}`.slice(0, 1024);
+  return {
+    messaging_product: 'whatsapp',
+    to,
+    type: 'image',
+    image: { link: listing.image_url, caption },
+  };
 }
 
 export function buildCarouselPayload(to, listings, placeholderImageUrl, bodyText) {

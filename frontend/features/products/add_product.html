@@ -914,6 +914,7 @@
       showMsg(msgDiv, '❌ ' + handleError(err, 'Save listing'), 'error');
       btn.disabled = false;
       btn.innerHTML = `<i class="fas fa-tag"></i> ${editProductId ? 'Save Changes' : 'Sell Now'}`;
+      return;
     }
 
     //Fix image order for existing images (moved to end of list)

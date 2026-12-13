@@ -126,6 +126,7 @@ export function metadata({ title, description, canonical, image = `${SITE}/asset
     ['name','description',description], ['name','robots','index,follow,max-image-preview:large'],
     ['property','og:type',type], ['property','og:site_name','Metups'], ['property','og:title',title],
     ['property','og:description',description], ['property','og:url',canonical], ['property','og:image',image],
+    ['property','og:image:secure_url',image], ['property','og:image:width','1200'], ['property','og:image:height','630'],
     ['property','og:image:alt',title], ['property','og:locale','en_ZW'], ['name','twitter:card','summary_large_image'],
     ['name','twitter:title',title], ['name','twitter:description',description], ['name','twitter:image',image]
   ];

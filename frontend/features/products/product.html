@@ -274,7 +274,7 @@
   import { supabaseClient } from '/assets/js/supabase.js';
   import { checkAuth, formatCurrency, getAvatarInitials, getCategoryIcon, getConditionClass, formatDate } from '/assets/js/utils.js';
   import { createConversation } from '/features/chat/messaging.js';
-  import { buildWhatsAppListingContact } from '/assets/js/whatsapp-contact.mjs';
+  import { buildMetupsListingUrl, buildWhatsAppListingContact } from '/assets/js/whatsapp-contact.mjs';
 
   // ── Storage bucket name ──────────────────────────────────────
   // Change this one constant if you ever rename the bucket.
@@ -340,6 +340,7 @@
     }
 
     renderProduct();
+    setOpenGraph(data, imageUrls[0]);
 
     // Add this inside loadProduct() after data loads
     function setOpenGraph(product, imageUrl) {
@@ -352,11 +353,26 @@
         }
         el.setAttribute('content', val);
       };
+      const setNamedMeta = (name, val) => {
+        let el = document.querySelector(`meta[name="${name}"]`);
+        if (!el) {
+          el = document.createElement('meta');
+          el.setAttribute('name', name);
+          document.head.appendChild(el);
+        }
+        el.setAttribute('content', val);
+      };
 
+      const listingUrl = buildMetupsListingUrl(window.location.origin, product.id, product.title);
+      const previewImage = imageUrl || 'https://metups.com/assets/icons/og-image.jpg';
       setMeta('og:title',       `${product.title} — $${product.price} | Metups`);
       setMeta('og:description', `${product.condition} · ${product.location} · Buy second hand on Metups Zimbabwe`);
-      setMeta('og:image',       imageUrl || 'https://metups.com/assets/icons/og-image.jpg');
-      setMeta('og:url',         window.location.href);
+      setMeta('og:image',       previewImage);
+      setMeta('og:image:alt',   `${product.title} — Metups listing`);
+      setMeta('og:url',         listingUrl);
+      setNamedMeta('twitter:title', `${product.title} — $${product.price} | Metups`);
+      setNamedMeta('twitter:description', `${product.condition} · ${product.location} · Buy second hand on Metups Zimbabwe`);
+      setNamedMeta('twitter:image', previewImage);
     }
   }
 
@@ -438,7 +454,7 @@
     } else if (!p.sold) {
       // Show message seller bar for buyers
       document.getElementById('ctaBar').style.display = 'block';
-      const waLink = buildWhatsAppListingContact(seller.phone, p, window.location.href);
+      const waLink = buildWhatsAppListingContact(seller.phone, p, buildMetupsListingUrl(window.location.origin, p.id, p.title));
       const waButton = document.getElementById('whatsappSellerBtn');
       if (waLink && waButton) {
         waButton.href = waLink;
@@ -534,7 +550,7 @@
 
   // ── Share ──
   async function shareProduct() {
-    const productUrl = window.location.href;
+    const productUrl = buildMetupsListingUrl(window.location.origin, product.id, product.title);
     const whatsappLink = buildWhatsAppListingContact(product.seller?.phone, product, productUrl);
     const shareText = [
       `Check out this listing on Metups!\n\n${product.title} — ${formatCurrency(product.price)}`,

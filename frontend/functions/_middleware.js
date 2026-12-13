@@ -43,7 +43,9 @@ async function renderProduct(context, slug, oldQueryId = '') {
   const soldAt = item.sold_at ? new Date(item.sold_at).getTime() : (item.updated_at ? new Date(item.updated_at).getTime() : 0);
   if (item.is_active === false || (item.sold && soldAt && Date.now() - soldAt > 30 * 86400000)) return errorPage(410, 'Listing no longer available', 'This listing has been removed.',site);
   const canonical = `${site}${productPath(item)}`;
-  if (new URL(context.request.url).pathname !== new URL(canonical).pathname || oldQueryId) return Response.redirect(canonical, 301);
+  if (!oldQueryId && new URL(context.request.url).pathname !== new URL(canonical).pathname) {
+    return Response.redirect(canonical, 301);
+  }
   const image = absoluteImage(item,site);
   const titleSuffix=' | Metups';
   const title = `${truncateWords(`${item.title} - $${item.price} in ${item.location || 'Zimbabwe'}`,60-titleSuffix.length)}${titleSuffix}`;

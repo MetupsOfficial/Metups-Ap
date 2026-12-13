@@ -528,12 +528,29 @@
   }
 
   // ── Share ──
-  function shareProduct() {
+  async function shareProduct() {
+    const productUrl = window.location.href;
+    const whatsappLink = buildWhatsAppListingContact(product.seller?.phone, product, productUrl);
+    const shareText = [
+      `Check out this listing on Metups!\n\n${product.title} — ${formatCurrency(product.price)}`,
+      productUrl,
+      whatsappLink ? `Contact the seller on WhatsApp:\n${whatsappLink}` : '',
+    ].filter(Boolean).join('\n\n');
+
     if (navigator.share) {
-      navigator.share({ title: product.title, url: window.location.href });
-    } else {
-      navigator.clipboard.writeText(window.location.href);
-      alert('Link copied to clipboard!');
+      try {
+        await navigator.share({ title: product.title, text: shareText, url: productUrl });
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareText);
+      alert('Listing details and WhatsApp contact link copied!');
+    } catch {
+      alert('Could not share this listing. Please copy its URL from your browser.');
     }
   }
 

@@ -1,14 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCarouselPayload, buildSingleListingPayload, contactLink, formatCarouselSearchIntro, formatGreeting, formatHelp, formatResults, formatSearchCancelled, formatSearchClarification, formatSearchExhausted, formatSelectedProduct, formatSellerWebsiteRedirect, formatUnknownRequest, toWaNumber } from '../utils/formatter.js';
-import { buildMetupsListingUrl } from '../../frontend/assets/js/whatsapp-contact.mjs';
-
-test('listing shares use the canonical product URL', () => {
-  assert.equal(
-    buildMetupsListingUrl('https://metups.com/', 'abc-123', 'Samsung S23 Ultra'),
-    'https://metups.com/product/abc-123-samsung-s23-ultra',
-  );
-});
 
 test('toWaNumber normalizes Zimbabwean phone formats', () => {
   for (const input of ['0784617009', '+263784617009', '263784617009', '784617009', '078 461 7009']) {

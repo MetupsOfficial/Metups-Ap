@@ -275,7 +275,6 @@
   import { supabaseClient } from '/assets/js/supabase.js';
   import { checkAuth, handleError } from '/assets/js/utils.js';
   import { getUserCoordinates, reverseGeocode } from '../location/location.js';
-  import { buildMetupsListingUrl } from '/assets/js/whatsapp-contact.mjs';
 
   // ── Storage bucket name ──────────────────────────────────────
   // Change this one constant if you ever rename the bucket.
@@ -879,7 +878,7 @@
 
       // Show share sheet instead of auto-redirecting
       savedProductId = productId;
-      savedShareUrl  = buildMetupsListingUrl(window.location.origin, productId, title);
+      savedShareUrl  = `${window.location.origin}/features/products/product.html?id=${productId}`;
       savedImageFile = selectedFiles[0] || null;
 
       // Fetch the first saved image directly from the database after upload
@@ -903,7 +902,7 @@
       document.getElementById('shareImg').src = coverSrc;
       document.getElementById('shareTitle').textContent = title;
       document.getElementById('sharePrice').textContent = `$${parseFloat(price).toFixed(2)}`;
-      document.getElementById('viewListingBtn').href = savedShareUrl;
+      document.getElementById('viewListingBtn').href = `./product.html?id=${productId}`;
       document.getElementById('whatsappBtn').href =
         `https://wa.me/?text=${encodeURIComponent(`Check out this listing on Metups!\n\n${title} — $${price}\n\n${savedShareUrl}`)}`;
 

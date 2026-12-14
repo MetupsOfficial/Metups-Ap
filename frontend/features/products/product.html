@@ -50,17 +50,9 @@
 
   <header class="product-header">
     <button class="product-back" onclick="history.back()" aria-label="Go back">
-      <i class="fas fa-arrow-left"></i>
+      <i class="fas fa-arrow-left" aria-hidden="true"></i><span>Back</span>
     </button>
     <a href="/" class="product-brand">Metups <span>Marketplace</span></a>
-    <div class="product-header-actions">
-      <button class="product-icon-btn" id="shareBtn" type="button" aria-label="Share listing" title="Share listing">
-        <i class="fas fa-share-alt"></i>
-      </button>
-      <button class="product-icon-btn" id="saveBtn" type="button" aria-label="Save listing" title="Save listing">
-        <i class="far fa-heart"></i>
-      </button>
-    </div>
   </header>
 
   <!-- Loading state -->
@@ -91,6 +83,10 @@
         <div class="product-facts">
           <span class="detail-tag" id="detailLocation"><i class="fas fa-map-marker-alt"></i></span>
           <span class="detail-tag" id="detailShipping"><i class="fas fa-truck"></i></span>
+        </div>
+        <div class="product-actions">
+          <button class="product-action-btn" id="shareBtn" type="button"><i class="fas fa-share-alt" aria-hidden="true"></i><span>Share listing</span></button>
+          <button class="product-action-btn" id="saveBtn" type="button" aria-pressed="false"><i class="far fa-heart" aria-hidden="true"></i><span>Save listing</span></button>
         </div>
 
         <div class="product-divider"></div>
@@ -125,7 +121,6 @@
 
   <!-- Error state -->
   <div id="errorState" style="display:none" class="empty-state product-error">
-    <i class="fas fa-exclamation-circle"></i>
     <h3>Product Not Found</h3>
     <p>This listing may have been removed.</p>
     <a href="/index.html" class="btn btn-primary" style="margin-top:16px">Browse Listings</a>
@@ -193,20 +188,21 @@
   body { background:#f5f7f8; color:var(--product-ink); }
   .app-shell { min-height:100vh; background:#f5f7f8; padding-top:var(--nav-height); }
   .product-header { position:fixed; z-index:200; inset:0 0 auto; height:var(--nav-height); display:flex; align-items:center; gap:12px; padding:0 18px; background:rgba(255,255,255,.96); border-bottom:1px solid var(--product-line); backdrop-filter:blur(12px); }
-  .product-back,.product-icon-btn { width:40px; height:40px; display:grid; place-items:center; border:1px solid var(--product-line); border-radius:12px; background:#fff; color:#334a5b; cursor:pointer; }
-  .product-back { border:0; background:transparent; font-size:1rem; }
+  .product-back { display:flex; align-items:center; gap:7px; padding:8px 10px 8px 2px; border:0; background:transparent; color:#526573; font-size:.82rem; font-weight:700; cursor:pointer; }
   .product-brand { color:var(--product-ink); font-family:var(--font-head); font-weight:900; text-decoration:none; font-size:1.02rem; }
   .product-brand span { color:var(--product-muted); font-family:var(--font-body); font-weight:500; font-size:.78rem; margin-left:5px; }
-  .product-header-actions { display:flex; gap:8px; margin-left:auto; }
-  .product-icon-btn { font-size:.95rem; }
-  .product-icon-btn:hover,.product-back:hover { color:var(--blue); background:#f1f7fa; }
+  .product-back:hover { color:var(--blue); }
   .product-loading { min-height:55vh; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--product-muted); }
   .product-loading p { margin:12px 0 0; }
   .product-page { padding:30px 24px 100px; }
   .product-layout { width:min(1120px,100%); margin:0 auto; display:grid; grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr); gap:34px; align-items:start; }
   .product-gallery { min-width:0; }
-  .product-detail-img { aspect-ratio:1 / .86; border-radius:20px; background:#e9eff1; box-shadow:0 12px 36px rgba(26,51,66,.08); }
-  .product-detail-img > img { object-fit:contain; }
+  .product-detail-img { aspect-ratio:4 / 3; border-radius:20px; background:#edf1f2; box-shadow:0 12px 36px rgba(26,51,66,.08); }
+  .product-detail-img > img { object-fit:contain; opacity:0; transition:opacity .22s ease; }
+  .product-detail-img.image-loaded > img { opacity:1; }
+  .product-detail-img:not(.image-loaded)::after { content:'Loading photo'; position:absolute; inset:0; display:grid; place-items:center; color:#788790; font-size:.82rem; background:linear-gradient(110deg,#edf1f2 20%,#f5f7f8 38%,#edf1f2 56%); background-size:220% 100%; animation:photo-placeholder 1.4s ease-in-out infinite; }
+  .product-no-image { width:100%; height:100%; display:grid; place-items:center; color:#788790; font-size:.86rem; }
+  @keyframes photo-placeholder { to { background-position-x:-220%; } }
   .img-count-badge { right:16px; bottom:16px; padding:7px 12px; }
   .img-thumbnails { gap:10px; padding:14px 0 0; border:0; background:transparent; }
   .img-thumb { width:72px; height:72px; border-radius:12px; border:2px solid transparent; opacity:.72; }
@@ -217,6 +213,12 @@
   .detail-price { color:var(--product-ink); font-size:2rem; }
   .detail-title { margin:12px 0 14px; font-size:1.65rem; line-height:1.2; letter-spacing:-.025em; }
   .product-facts { display:flex; flex-wrap:wrap; gap:8px; }
+  .product-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:16px; }
+  .product-action-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 14px; border:1px solid #dce5e9; border-radius:11px; background:#fff; color:#334a5b; font:700 .82rem var(--font-body); cursor:pointer; transition:background .16s ease,border-color .16s ease,color .16s ease; }
+  .product-action-btn i { color:#188d80; }
+  .product-action-btn:hover { background:#f1faf8; border-color:#a9dcd5; }
+  .product-action-btn.is-saved { color:#a43c45; border-color:#f1c7cb; background:#fff7f7; }
+  .product-action-btn.is-saved i { color:#c84955; }
   .detail-tag { padding:7px 11px; border:0; border-radius:9px; background:#edf2f3; color:#526573; font-size:.78rem; }
   .detail-tag i { color:#218e82; }
   .product-divider { height:1px; background:var(--product-line); margin:22px 0 16px; }
@@ -252,10 +254,11 @@
     .product-page { padding:12px 0 105px; }
     .product-layout { display:flex; flex-direction:column; gap:0; }
     .product-gallery,.product-info { width:100%; }
-    .product-detail-img { border-radius:0; aspect-ratio:1 / .88; box-shadow:none; }
+    .product-detail-img { border-radius:0; aspect-ratio:4 / 3; box-shadow:none; }
     .img-thumbnails { padding:12px 16px 4px; }
     .product-info { padding:22px 20px 20px; }
     .detail-title { font-size:1.42rem; }
+    .product-action-btn { flex:1; }
     .product-divider { margin:18px 0 14px; }
     .product-cta { padding:10px 12px calc(10px + env(safe-area-inset-bottom)); }
     .product-cta > * { font-size:.83rem; padding-left:8px; padding-right:8px; }
@@ -315,7 +318,7 @@
 
 <script type="module">
   import { supabaseClient } from '/assets/js/supabase.js';
-  import { checkAuth, formatCurrency, getAvatarInitials, getCategoryIcon, getConditionClass, formatDate } from '/assets/js/utils.js';
+  import { checkAuth, formatCurrency, getAvatarInitials, getConditionClass, formatDate } from '/assets/js/utils.js';
   import { createConversation } from '/features/chat/messaging.js';
   import { buildMetupsListingUrl, buildWhatsAppListingContact } from '/assets/js/whatsapp-contact.mjs?v=2';
 
@@ -429,20 +432,22 @@
     document.title = `${p.title} — Metups`;
 
     // Hero image
-    document.getElementById('heroImg').alt = `${p.title} in ${p.location || 'Zimbabwe'}`;
+    const heroWrap = document.getElementById('heroWrap');
+    const heroImg = document.getElementById('heroImg');
+    heroWrap.classList.remove('image-loaded');
+    heroImg.alt = `${p.title} in ${p.location || 'Zimbabwe'}`;
+    heroImg.onload = () => heroWrap.classList.add('image-loaded');
     if (imageUrls.length > 0) {
-      document.getElementById('heroImg').src = imageUrls[0];
+      heroImg.src = imageUrls[0];
+      if (heroImg.complete && heroImg.naturalWidth > 0) heroWrap.classList.add('image-loaded');
       if (imageUrls.length > 1) {
         document.getElementById('imgCountBadge').textContent = `1 / ${imageUrls.length}`;
         document.getElementById('imgCountBadge').style.display = 'block';
         renderThumbs();
       }
     } else {
-      // Category icon placeholder
-      document.getElementById('heroWrap').innerHTML =
-        `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:var(--teal-light)">
-          <i class="fas fa-${getCategoryIcon(p.category)}" style="font-size:5rem;color:var(--orange);opacity:.6"></i>
-        </div>`;
+      heroWrap.classList.add('image-loaded');
+      heroWrap.innerHTML = '<div class="product-no-image">No photo available</div>';
     }
 
     // Price & condition
@@ -505,7 +510,9 @@
     // Save button state
     const saveBtn = document.getElementById('saveBtn');
     if (isSaved) {
-      saveBtn.innerHTML = '<i class="fas fa-heart" style="font-size:1.1rem;color:var(--red)"></i>';
+      saveBtn.innerHTML = '<i class="fas fa-heart" aria-hidden="true"></i><span>Saved</span>';
+      saveBtn.classList.add('is-saved');
+      saveBtn.setAttribute('aria-pressed', 'true');
     }
 
     // Wire up buttons
@@ -531,7 +538,11 @@
   }
 
   window.setHero = (idx) => {
-    document.getElementById('heroImg').src = imageUrls[idx];
+    const heroWrap = document.getElementById('heroWrap');
+    const heroImg = document.getElementById('heroImg');
+    heroWrap.classList.remove('image-loaded');
+    heroImg.src = imageUrls[idx];
+    if (heroImg.complete && heroImg.naturalWidth > 0) heroWrap.classList.add('image-loaded');
     document.getElementById('imgCountBadge').textContent = `${idx+1} / ${imageUrls.length}`;
     document.querySelectorAll('.img-thumb').forEach((t,i) => t.classList.toggle('active', i === idx));
   };
@@ -578,12 +589,16 @@
         .eq('user_id', currentUser.id).eq('product_id', product.id);
       if (error) { alert('Could not remove this saved item. Please try again.'); return; }
       isSaved = false;
-      btn.innerHTML = '<i class="far fa-heart" style="font-size:1.1rem;color:var(--text-muted)"></i>';
+      btn.innerHTML = '<i class="far fa-heart" aria-hidden="true"></i><span>Save listing</span>';
+      btn.classList.remove('is-saved');
+      btn.setAttribute('aria-pressed', 'false');
     } else {
       const { error } = await supabaseClient.from('wishlists').insert({ user_id: currentUser.id, product_id: product.id, active: true });
       if (error) { alert('Could not save this item. Please try again.'); return; }
       isSaved = true;
-      btn.innerHTML = '<i class="fas fa-heart" style="font-size:1.1rem;color:var(--red)"></i>';
+      btn.innerHTML = '<i class="fas fa-heart" aria-hidden="true"></i><span>Saved</span>';
+      btn.classList.add('is-saved');
+      btn.setAttribute('aria-pressed', 'true');
     }
   }
 

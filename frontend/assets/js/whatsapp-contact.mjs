@@ -16,3 +16,15 @@ export function buildWhatsAppListingContact(phone, product, productUrl) {
   const text = `Hi, I saw your ${product.title || 'this listing'} (${price}, ${product.condition || 'condition not specified'}, ${city}) on Metups:\n${productUrl}\nIs this still available?`;
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }
+
+/** Build the canonical Metups URL used by product pages and WhatsApp shares. */
+export function buildMetupsListingUrl(product, baseUrl = globalThis.location?.origin || 'https://metups.com') {
+  if (!product?.id) return '';
+  const slug = String(product.title || 'listing')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'listing';
+  return `${String(baseUrl).replace(/\/$/, '')}/product/${encodeURIComponent(product.id)}-${slug}`;
+}

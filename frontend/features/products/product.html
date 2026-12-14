@@ -48,106 +48,83 @@
 <!--SEO_CONTENT-->
 <div class="app-shell">
 
-  <!-- Minimal back header -->
-  <div class="chat-header" style="background:var(--white);border-bottom:1px solid var(--border)">
-    <button class="back-btn" onclick="history.back()" style="color:var(--blue)">
+  <header class="product-header">
+    <button class="product-back" onclick="history.back()" aria-label="Go back">
       <i class="fas fa-arrow-left"></i>
     </button>
-    <div class="chat-header-info">
-      <div class="chat-header-name" id="pageTitle">Product Details</div>
+    <a href="/" class="product-brand">Metups <span>Marketplace</span></a>
+    <div class="product-header-actions">
+      <button class="product-icon-btn" id="shareBtn" type="button" aria-label="Share listing" title="Share listing">
+        <i class="fas fa-share-alt"></i>
+      </button>
+      <button class="product-icon-btn" id="saveBtn" type="button" aria-label="Save listing" title="Save listing">
+        <i class="far fa-heart"></i>
+      </button>
     </div>
-    <!-- Share -->
-    <button class="nav-icon-btn" id="shareBtn" title="Share">
-      <i class="fas fa-share-alt" style="color:var(--blue)"></i>
-    </button>
-    <!-- Save / heart -->
-    <button class="nav-icon-btn card-heart" id="saveBtn" title="Save">
-      <i class="far fa-heart" style="font-size:1.1rem;color:var(--text-muted)"></i>
-    </button>
-  </div>
+  </header>
 
   <!-- Loading state -->
-  <div id="loadingState" style="padding:60px 20px;text-align:center;color:var(--text-muted);margin-top:var(--nav-height)">
+  <div id="loadingState" class="product-loading">
     <i class="fas fa-spinner fa-spin" style="font-size:2rem;color:var(--teal)"></i>
     <p style="margin-top:12px">Loading…</p>
   </div>
 
   <!-- Main content (hidden until loaded) -->
-  <div id="productContent" style="display:none;padding-top:var(--nav-height);padding-bottom:90px">
-
-    <!-- Hero image with gallery -->
-    <div class="product-detail-img" id="heroWrap">
-      <img id="heroImg" src="" alt="Product" width="800" height="600" fetchpriority="high" onerror="this.src='data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'200\' height=\'200\'><rect fill=\'%234DD9C0\' width=\'200\' height=\'200\'/></svg>'">
-      <div class="img-count-badge" id="imgCountBadge" style="display:none"></div>
-    </div>
-
-    <!-- Thumbnail strip (only shown when > 1 image) -->
-    <div class="img-thumbnails" id="thumbStrip" style="display:none"></div>
-
-    <!-- Product body -->
-    <div class="product-detail-body">
-
-      <!-- Price + condition -->
-      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
-        <div class="detail-price" id="detailPrice"></div>
-        <span class="condition-badge" id="conditionBadge"></span>
-        <div id="soldBadge" style="display:none">
-          <span class="badge-sold" style="font-size:.8rem;padding:4px 12px">SOLD</span>
+  <main id="productContent" class="product-page" style="display:none">
+    <div class="product-layout">
+      <section class="product-gallery" aria-label="Product photos">
+        <div class="product-detail-img" id="heroWrap">
+          <img id="heroImg" src="" alt="Product" width="800" height="600" fetchpriority="high" onerror="this.src='data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'200\' height=\'200\'><rect fill=\'%234DD9C0\' width=\'200\' height=\'200\'/></svg>'">
+          <div class="img-count-badge" id="imgCountBadge" style="display:none"></div>
         </div>
-      </div>
+        <div class="img-thumbnails" id="thumbStrip" style="display:none"></div>
+      </section>
 
-      <div class="detail-title" id="detailTitle"></div>
-
-      <!-- Meta tags -->
-      <div style="display:flex;flex-wrap:wrap;margin-top:6px">
-        <span class="detail-tag" id="detailLocation"><i class="fas fa-map-marker-alt"></i></span>
-        <span class="detail-tag" id="detailCategory"><i class="fas fa-tag"></i></span>
-        <span class="detail-tag" id="detailShipping"><i class="fas fa-truck"></i></span>
-      </div>
-
-      <!-- Seller card -->
-      <div class="seller-row" id="sellerRow">
-        <div class="seller-avatar" id="sellerAvatar"></div>
-        <div class="seller-info">
-          <div class="seller-name" id="sellerName"></div>
-          <div class="seller-rating" id="sellerRating"></div>
+      <section class="product-info" aria-label="Listing details">
+        <div class="product-category" id="detailCategory"><i class="fas fa-tag"></i></div>
+        <div class="product-price-row">
+          <div class="detail-price" id="detailPrice"></div>
+          <span class="condition-badge" id="conditionBadge"></span>
+          <span id="soldBadge" class="product-sold" style="display:none">Sold</span>
         </div>
-        <span style="margin-left:auto;font-size:.75rem;color:var(--text-muted)" id="sellerJoined"></span>
-      </div>
+        <h1 class="detail-title" id="detailTitle"></h1>
+        <div class="product-facts">
+          <span class="detail-tag" id="detailLocation"><i class="fas fa-map-marker-alt"></i></span>
+          <span class="detail-tag" id="detailShipping"><i class="fas fa-truck"></i></span>
+        </div>
 
-      <!-- Description -->
-      <div class="detail-description" id="detailDesc"></div>
+        <div class="product-divider"></div>
+        <div class="seller-heading">Seller</div>
+        <div class="seller-row" id="sellerRow">
+          <div class="seller-avatar" id="sellerAvatar"></div>
+          <div class="seller-info">
+            <div class="seller-name" id="sellerName"></div>
+            <div class="seller-rating" id="sellerRating"></div>
+          </div>
+          <span class="seller-joined" id="sellerJoined"></span>
+        </div>
 
-      <button class="btn btn-outline btn-block" id="shareListingBtn" style="margin-top:16px">
-        <i class="fas fa-share-alt"></i> Share Listing
-      </button>
+        <div class="product-divider"></div>
+        <h2 class="product-section-title">About this item</h2>
+        <div class="detail-description" id="detailDesc"></div>
 
-      <!-- Report listing (non-owners only) -->
-      <div id="reportSection" style="display:none;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
-        <button id="reportBtn" onclick="openReportSheet()"
-          style="background:none;border:none;color:var(--text-muted);font-size:.78rem;cursor:pointer;display:flex;align-items:center;gap:6px;padding:0">
-          <i class="fas fa-flag" style="font-size:.7rem"></i> Report this listing
-        </button>
-      </div>
+        <div id="reportSection" style="display:none">
+          <button id="reportBtn" onclick="openReportSheet()" class="product-report-btn">
+            <i class="fas fa-flag"></i> Report listing
+          </button>
+        </div>
 
-      <!-- Owner-only actions -->
-      <div id="ownerActions" style="display:none;margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-outline btn-sm" onclick="editListing()">
-          <i class="fas fa-edit"></i> Edit Listing
-        </button>
-        <button class="btn btn-danger btn-sm" id="markSoldBtn" onclick="markAsSold()">
-          <i class="fas fa-check"></i> Mark as Sold
-        </button>
-        <button class="btn btn-danger btn-sm" onclick="deleteListing()">
-          <i class="fas fa-trash"></i> Delete
-        </button>
-      </div>
-
+        <div id="ownerActions">
+          <button class="btn btn-outline btn-sm" onclick="editListing()"><i class="fas fa-edit"></i> Edit</button>
+          <button class="btn btn-outline btn-sm" id="markSoldBtn" onclick="markAsSold()"><i class="fas fa-check"></i> Mark sold</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteListing()"><i class="fas fa-trash"></i> Delete</button>
+        </div>
+      </section>
     </div>
-  </div>
+  </main>
 
   <!-- Error state -->
-  <div id="errorState" style="display:none;margin-top:var(--nav-height)" class="empty-state">
+  <div id="errorState" style="display:none" class="empty-state product-error">
     <i class="fas fa-exclamation-circle"></i>
     <h3>Product Not Found</h3>
     <p>This listing may have been removed.</p>
@@ -155,12 +132,12 @@
   </div>
 
   <!-- Sticky CTA bar (for non-owners) -->
-  <div class="detail-cta-bar" id="ctaBar" style="display:none">
-    <button class="btn btn-blue btn-block" id="msgSellerBtn">
-      <i class="fas fa-comment-dots"></i> Message Seller
+  <div class="detail-cta-bar product-cta" id="ctaBar">
+    <button class="btn btn-blue" id="msgSellerBtn">
+      <i class="fas fa-comment-dots"></i> Message seller
     </button>
-    <a class="btn btn-outline social-login-button brand-whatsapp btn-block" id="whatsappSellerBtn" href="#" target="_blank" rel="noopener noreferrer" style="display:none;margin-top:8px;text-decoration:none;justify-content:center">
-      <i class="fab fa-whatsapp"></i> Contact on WhatsApp
+    <a class="btn btn-outline social-login-button brand-whatsapp" id="whatsappSellerBtn" href="#" target="_blank" rel="noopener noreferrer" style="display:none;text-decoration:none;justify-content:center">
+      <i class="fab fa-whatsapp"></i><span>WhatsApp</span>
     </a>
   </div>
 
@@ -212,15 +189,81 @@
 </div>
 
 <style>
-  /* ── Owner-only action buttons ── */
+  :root { --product-ink:#192b3a; --product-muted:#697987; --product-line:#e7ecef; }
+  body { background:#f5f7f8; color:var(--product-ink); }
+  .app-shell { min-height:100vh; background:#f5f7f8; padding-top:var(--nav-height); }
+  .product-header { position:fixed; z-index:200; inset:0 0 auto; height:var(--nav-height); display:flex; align-items:center; gap:12px; padding:0 18px; background:rgba(255,255,255,.96); border-bottom:1px solid var(--product-line); backdrop-filter:blur(12px); }
+  .product-back,.product-icon-btn { width:40px; height:40px; display:grid; place-items:center; border:1px solid var(--product-line); border-radius:12px; background:#fff; color:#334a5b; cursor:pointer; }
+  .product-back { border:0; background:transparent; font-size:1rem; }
+  .product-brand { color:var(--product-ink); font-family:var(--font-head); font-weight:900; text-decoration:none; font-size:1.02rem; }
+  .product-brand span { color:var(--product-muted); font-family:var(--font-body); font-weight:500; font-size:.78rem; margin-left:5px; }
+  .product-header-actions { display:flex; gap:8px; margin-left:auto; }
+  .product-icon-btn { font-size:.95rem; }
+  .product-icon-btn:hover,.product-back:hover { color:var(--blue); background:#f1f7fa; }
+  .product-loading { min-height:55vh; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--product-muted); }
+  .product-loading p { margin:12px 0 0; }
+  .product-page { padding:30px 24px 100px; }
+  .product-layout { width:min(1120px,100%); margin:0 auto; display:grid; grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr); gap:34px; align-items:start; }
+  .product-gallery { min-width:0; }
+  .product-detail-img { aspect-ratio:1 / .86; border-radius:20px; background:#e9eff1; box-shadow:0 12px 36px rgba(26,51,66,.08); }
+  .product-detail-img > img { object-fit:contain; }
+  .img-count-badge { right:16px; bottom:16px; padding:7px 12px; }
+  .img-thumbnails { gap:10px; padding:14px 0 0; border:0; background:transparent; }
+  .img-thumb { width:72px; height:72px; border-radius:12px; border:2px solid transparent; opacity:.72; }
+  .product-info { padding:8px 0 0; }
+  .product-category { color:var(--product-muted); font-size:.8rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+  .product-category i { color:var(--teal-dark); margin-right:5px; }
+  .product-price-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:14px; }
+  .detail-price { color:var(--product-ink); font-size:2rem; }
+  .detail-title { margin:12px 0 14px; font-size:1.65rem; line-height:1.2; letter-spacing:-.025em; }
+  .product-facts { display:flex; flex-wrap:wrap; gap:8px; }
+  .detail-tag { padding:7px 11px; border:0; border-radius:9px; background:#edf2f3; color:#526573; font-size:.78rem; }
+  .detail-tag i { color:#218e82; }
+  .product-divider { height:1px; background:var(--product-line); margin:22px 0 16px; }
+  .seller-heading,.product-section-title { margin:0 0 10px; color:var(--product-ink); font-size:.92rem; font-weight:800; }
   #ownerActions {
     display: none;           /* hidden by default */
-    margin-top: 16px;
+    margin-top: 20px;
     gap: 8px;
     flex-wrap: wrap;
     justify-content: flex-start;
   }
-
+  .seller-row { margin:0; padding:10px 0; border:0; border-radius:0; background:transparent; gap:11px; }
+  .seller-avatar { width:48px; height:48px; }
+  .seller-info .seller-name { color:var(--product-ink); font-size:.9rem; }
+  .seller-info .seller-rating { font-size:.76rem; }
+  .seller-joined { margin-left:auto; color:var(--product-muted); font-size:.72rem; }
+  .detail-description { padding:0; border-radius:0; background:transparent; box-shadow:none; color:#536472; font-size:.92rem; white-space:pre-line; }
+  .product-sold { padding:5px 10px; border-radius:99px; background:#fff0eb; color:#bd4c2f; font-size:.75rem; font-weight:800; text-transform:uppercase; }
+  .product-report-btn { padding:10px 0; border:0; background:transparent; color:#8a5c55; font-size:.78rem; cursor:pointer; }
+  .product-cta { display:none; gap:10px; padding:12px 20px; border-top:1px solid var(--product-line); background:rgba(255,255,255,.97); box-shadow:0 -8px 28px rgba(30,53,66,.08); }
+  .product-cta.is-visible { display:flex !important; }
+  .product-cta > * { flex:1; min-height:46px; border-radius:12px; }
+  .product-cta .btn { display:flex; align-items:center; justify-content:center; gap:8px; }
+  .product-error { padding-top:60px; }
+  @media (min-width:768px) {
+    .product-header { left:var(--sidebar-w); }
+    .app-shell { padding-top:var(--nav-height); }
+    .product-page { padding-top:38px; }
+  }
+  @media (max-width:767px) {
+    .product-header { padding:0 12px; gap:8px; }
+    .product-brand span { display:none; }
+    .product-page { padding:12px 0 105px; }
+    .product-layout { display:flex; flex-direction:column; gap:0; }
+    .product-gallery,.product-info { width:100%; }
+    .product-detail-img { border-radius:0; aspect-ratio:1 / .88; box-shadow:none; }
+    .img-thumbnails { padding:12px 16px 4px; }
+    .product-info { padding:22px 20px 20px; }
+    .detail-title { font-size:1.42rem; }
+    .product-divider { margin:18px 0 14px; }
+    .product-cta { padding:10px 12px calc(10px + env(safe-area-inset-bottom)); }
+    .product-cta > * { font-size:.83rem; padding-left:8px; padding-right:8px; }
+  }
+  @media (max-width:360px) {
+    .product-cta { gap:7px; }
+    .product-cta > * { font-size:.77rem; }
+  }
   #ownerActions button {
     cursor: pointer;
   }
@@ -274,7 +317,7 @@
   import { supabaseClient } from '/assets/js/supabase.js';
   import { checkAuth, formatCurrency, getAvatarInitials, getCategoryIcon, getConditionClass, formatDate } from '/assets/js/utils.js';
   import { createConversation } from '/features/chat/messaging.js';
-  import { buildWhatsAppListingContact } from '/assets/js/whatsapp-contact.mjs';
+  import { buildMetupsListingUrl, buildWhatsAppListingContact } from '/assets/js/whatsapp-contact.mjs';
 
   // ── Storage bucket name ──────────────────────────────────────
   // Change this one constant if you ever rename the bucket.
@@ -324,9 +367,13 @@
 
     // image_url stores the storage path. Reconstruct the full public URL here
     // so that renaming the bucket only requires changing IMAGES_BUCKET above.
-    imageUrls = imgs
-      ? imgs.map(r => supabaseClient.storage.from(IMAGES_BUCKET).getPublicUrl(r.image_url).data.publicUrl)
-      : [];
+    imageUrls = (imgs || []).map(({ image_url }) => {
+      if (!image_url) return '';
+      // Older rows may already contain a public URL; getPublicUrl expects a
+      // bucket-relative storage path and mangles those URLs.
+      if (/^https?:\/\//i.test(image_url)) return image_url;
+      return supabaseClient.storage.from(IMAGES_BUCKET).getPublicUrl(image_url).data.publicUrl;
+    }).filter(Boolean);
 
     // Check if saved
     if (currentUser) {
@@ -341,23 +388,33 @@
 
     renderProduct();
 
-    // Add this inside loadProduct() after data loads
-    function setOpenGraph(product, imageUrl) {
-      const setMeta = (prop, val) => {
-        let el = document.querySelector(`meta[property="${prop}"]`);
-        if (!el) {
-          el = document.createElement('meta');
-          el.setAttribute('property', prop);
-          document.head.appendChild(el);
-        }
-        el.setAttribute('content', val);
-      };
+    // Keep browser metadata aligned with the server-rendered listing preview.
+    setOpenGraph(data, imageUrls[0] || 'https://metups.com/assets/icons/og-image.jpg');
+  }
 
-      setMeta('og:title',       `${product.title} — $${product.price} | Metups`);
-      setMeta('og:description', `${product.condition} · ${product.location} · Buy second hand on Metups Zimbabwe`);
-      setMeta('og:image',       imageUrl || 'https://metups.com/assets/icons/og-image.jpg');
-      setMeta('og:url',         window.location.href);
-    }
+  function setOpenGraph(item, imageUrl) {
+    const setMeta = (attribute, name, val) => {
+      let el = document.querySelector(`meta[${attribute}="${name}"]`);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attribute, name);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', val);
+    };
+
+    const url = buildMetupsListingUrl(item);
+    const title = `${item.title} — ${formatCurrency(item.price)} | Metups`;
+    const description = `${item.condition || 'Used'} · ${item.location || 'Zimbabwe'} · Buy second hand on Metups Zimbabwe`;
+    setMeta('property', 'og:title', title);
+    setMeta('property', 'og:description', description);
+    setMeta('property', 'og:image', imageUrl);
+    setMeta('property', 'og:image:alt', item.title);
+    setMeta('property', 'og:url', url);
+    setMeta('name', 'twitter:title', title);
+    setMeta('name', 'twitter:description', description);
+    setMeta('name', 'twitter:image', imageUrl);
+    setMeta('name', 'twitter:card', 'summary_large_image');
   }
 
   // ── Render ──
@@ -370,7 +427,6 @@
 
     // Page title
     document.title = `${p.title} — Metups`;
-    document.getElementById('pageTitle').textContent = p.title;
 
     // Hero image
     document.getElementById('heroImg').alt = `${p.title} in ${p.location || 'Zimbabwe'}`;
@@ -437,8 +493,8 @@
       if (p.sold) document.getElementById('markSoldBtn').style.display = 'none';
     } else if (!p.sold) {
       // Show message seller bar for buyers
-      document.getElementById('ctaBar').style.display = 'block';
-      const waLink = buildWhatsAppListingContact(seller.phone, p, window.location.href);
+      document.getElementById('ctaBar').classList.add('is-visible');
+      const waLink = buildWhatsAppListingContact(seller.phone, p, buildMetupsListingUrl(p));
       const waButton = document.getElementById('whatsappSellerBtn');
       if (waLink && waButton) {
         waButton.href = waLink;
@@ -456,7 +512,6 @@
     document.getElementById('msgSellerBtn').addEventListener('click', contactSeller);
     document.getElementById('saveBtn').addEventListener('click', toggleSave);
     document.getElementById('shareBtn').addEventListener('click', shareProduct);
-    document.getElementById('shareListingBtn').addEventListener('click', shareProduct);
 
     authAwareUI();
   }
@@ -534,7 +589,7 @@
 
   // ── Share ──
   async function shareProduct() {
-    const productUrl = window.location.href;
+    const productUrl = buildMetupsListingUrl(product);
     const whatsappLink = buildWhatsAppListingContact(product.seller?.phone, product, productUrl);
     const shareText = [
       `Check out this listing on Metups!\n\n${product.title} — ${formatCurrency(product.price)}`,
@@ -668,13 +723,13 @@
       ownerEl.style.display = 'flex';
       // Hide "Mark as Sold" if already sold
       document.getElementById('markSoldBtn').style.display = product.sold ? 'none' : 'inline-flex';
-      ctaBar.style.display = 'none';
+      ctaBar.classList.remove('is-visible');
     } else {
       // Non-owner: hide owner buttons
       ownerEl.style.display = 'none';
       if (!product.sold) {
         // Show message seller bar for buyers
-        ctaBar.style.display = 'block';
+        ctaBar.classList.add('is-visible');
       }
     }
   }

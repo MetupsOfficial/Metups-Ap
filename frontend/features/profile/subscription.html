@@ -10,6 +10,7 @@
   <main class="app-shell" style="max-width:720px;margin:auto;padding:24px 16px">
     <a href="/features/products/dashboard.html">← Seller dashboard</a>
     <h1>Seller plans</h1>
+    <div id="featureAvailability" class="table-card" style="padding:16px;margin:18px 0" hidden></div>
     <p>Plans change your maximum for new listings in a rolling seven-day window. Upgrading does not reset the count: if you have used 10 listings and upgrade to a 12-listing plan, you can post 2 more until older listings roll out of the window.</p>
     <div id="planSummary" class="table-card" style="padding:16px;margin:18px 0">Loading your plan…</div>
     <div id="planCards" style="display:grid;gap:12px"></div>
@@ -30,22 +31,25 @@
   const user = await checkAuth();
   if (!user) location.href = '/features/auth/login.html';
   const { data: controls } = await supabaseClient.rpc('get_listing_controls', { p_user_id: user.id });
+  document.body.style.visibility = 'visible';
   if (controls?.premium_plans_enabled !== true) {
-    window.location.replace('/features/products/dashboard.html');
-  } else {
-    document.body.style.visibility = 'visible';
+    const notice = document.getElementById('featureAvailability');
+    notice.hidden = false;
+    notice.innerHTML = '<strong>Seller plans are temporarily unavailable.</strong><p style="margin:6px 0 12px;color:var(--text-muted)">You can keep using your current plan. Please try again later or return to your seller dashboard.</p><a class="btn btn-outline" href="/features/products/dashboard.html">Return to seller dashboard</a>';
+    document.getElementById('planSummary').hidden = true;
+    document.getElementById('planCards').hidden = true;
+    document.getElementById('topupButton').closest('.table-card').hidden = true;
+    document.getElementById('verifiedButton').closest('.table-card').hidden = true;
   }
-  if (!controls?.quota) {
+  if (controls?.premium_plans_enabled !== true) {
+    // Keep the page visible and explain the current release state above.
+  } else if (!controls?.quota) {
     status.textContent = 'Could not load seller plan details.';
   } else {
     const q = controls.quota;
     document.getElementById('planSummary').textContent = `${q.plan_code} plan · ${q.weekly_listing_allowance} new listings per rolling week · $${q.price_cap_usd} price cap · ${q.topup_credits_remaining} top-up credits`;
-    const plans = [
-      ['seller','Seller','$2 / 30 days','12 listings / rolling 7 days · $3,000 price cap'],
-      ['pro','Pro','$5 / 30 days','20 listings / rolling 7 days · $6,000 price cap'],
-      ['business','Business','$15 / 30 days','45 listings / rolling 7 days · $15,000 price cap']
-    ];
-    document.getElementById('planCards').innerHTML = plans.map(([code,name,price,details]) => `<article class="table-card" style="padding:16px"><h2>${name}</h2><strong>${price}</strong><p>${details}</p><button class="btn btn-primary" data-plan="${code}" ${controls.premium_plans_enabled ? '' : 'disabled'}>Choose ${name}</button></article>`).join('');
+    const plans = controls.plans || [];
+    document.getElementById('planCards').innerHTML = plans.map(plan => `<article class="table-card" style="padding:16px"><h2>${plan.name}</h2><strong>$${Number(plan.price_usd).toFixed(2)} / ${Number(plan.billing_period_days || 30)} days</strong><p>${plan.weekly_listing_allowance} listings per rolling 7 days · $${Number(plan.price_cap_usd).toLocaleString()} price cap</p><button class="btn btn-primary" data-plan="${plan.code}">Choose ${plan.name}</button></article>`).join('');
     document.getElementById('topupButton').hidden = !controls.listing_limits_enabled;
     document.getElementById('topupText').textContent = `Current plan top-up: ${q.topup_credits_remaining || 0} credits. A purchase adds ${q.topup_block_size} credits for $${Number(q.topup_block_price_usd).toFixed(2)}. Unused credits expire at the same local time seven calendar days after payment confirmation.`;
     document.getElementById('topupButton').onclick = () => requestPayment('extra_listings', Number(q.topup_block_price_usd), {});
@@ -62,8 +66,8 @@
   }
   document.getElementById('planCards').addEventListener('click', event => {
     const code = event.target?.dataset?.plan;
-    const prices = { seller: 2, pro: 5, business: 15 };
-    if (code) requestPayment('plan_purchase', prices[code], { plan_code: code });
+    const plan = controls?.plans?.find(item => item.code === code);
+    if (plan) requestPayment('plan_purchase', Number(plan.price_usd), { plan_code: code });
   });
   document.getElementById('verifiedButton').onclick = () => requestPayment('verified_badge', 2, {});
 </script>

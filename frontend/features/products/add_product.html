@@ -199,16 +199,17 @@
   </form>
 
   <dialog id="listingLimitDialog" style="width:min(520px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto;border:0;border-radius:20px;padding:22px;box-shadow:0 24px 80px #102b4640">
-    <h2 style="margin:0 0 6px">You’ve reached your listing limit</h2>
+    <h2 id="listingDialogTitle" style="margin:0 0 6px">You’ve reached your listing limit</h2>
     <p id="listingLimitExplanation" style="font-size:.86rem;line-height:1.5;color:var(--text-muted);margin:0 0 12px"></p>
     <div id="upgradeChoices"></div>
     <div style="display:flex;align-items:center;gap:12px;margin:14px 0;color:#92a0ae;font-weight:900"><span style="height:1px;background:var(--border);flex:1"></span><span style="font-size:1.15rem;letter-spacing:.12em">OR</span><span style="height:1px;background:var(--border);flex:1"></span></div>
-    <div class="table-card" style="padding:13px">
+    <div id="topupChoiceCard" class="table-card" style="padding:13px">
       <strong id="topupChoiceTitle">Add more listings</strong>
       <p id="topupChoiceDescription" style="font-size:.8rem;color:var(--text-muted);margin:5px 0 10px"></p>
       <button type="button" class="btn btn-outline" id="topupChoiceButton">Top up</button>
     </div>
-    <button type="button" class="btn btn-outline" style="width:100%;margin-top:12px" id="dismissLimitDialog">Not now</button>
+    <button type="button" class="btn btn-outline" style="width:100%;margin-top:12px" id="continueEditingButton">Continue editing listing</button>
+    <button type="button" class="btn btn-outline" style="width:100%;margin-top:8px" id="dismissLimitDialog">Close</button>
   </dialog>
 
   <div id="paymentOverlay" hidden style="position:fixed;inset:0;z-index:5000;background:rgba(10,25,42,.68);display:grid;place-items:center;padding:10px">
@@ -406,6 +407,10 @@
         : '';
     }
     document.getElementById('dismissLimitDialog').addEventListener('click', () => document.getElementById('listingLimitDialog').close());
+    document.getElementById('continueEditingButton').addEventListener('click', () => {
+      document.getElementById('listingLimitDialog').close();
+      document.getElementById('price').focus();
+    });
     document.getElementById('topupChoiceButton').addEventListener('click', () => purchaseFromLimit('extra_listings'));
     document.getElementById('upgradeChoices').addEventListener('click', event => {
       const code = event.target?.dataset?.upgradePlan;
@@ -793,15 +798,20 @@
 
   function showListingLimitDialog(used, allowance) {
     if (listingControls?.premium_plans_enabled !== true) {
-      showMsg(document.getElementById('formMessage'), 'You cannot add another listing right now. Please try again later.', 'error');
+      document.getElementById('listingDialogTitle').textContent = 'You’ve reached your listing limit';
+      document.getElementById('listingLimitExplanation').textContent = `You have used ${used} listings in the last 7 days and your current allowance is ${allowance}. Paid plans and top-ups are not available right now. You can continue editing this listing and try again when an older listing leaves the rolling seven-day window.`;
+      document.getElementById('upgradeChoices').innerHTML = '';
+      document.getElementById('topupChoiceCard').hidden = true;
+      document.getElementById('listingLimitDialog').showModal();
       return;
     }
     const q = listingControls.quota || {};
-    const plans = [
-      { code:'seller', name:'Seller', price:2, count:12, cap:3000 },
-      { code:'pro', name:'Pro', price:5, count:20, cap:6000 },
-      { code:'business', name:'Business', price:15, count:45, cap:15000 },
-    ].filter(plan => plan.count > Number(q.weekly_listing_allowance || 0));
+    const plans = (listingControls.plans || []).map(plan => ({
+      code: plan.code, name: plan.name, price: Number(plan.price_usd),
+      count: Number(plan.weekly_listing_allowance), cap: Number(plan.price_cap_usd || 0),
+    })).filter(plan => plan.count > Number(q.weekly_listing_allowance || 0));
+    document.getElementById('listingDialogTitle').textContent = 'You’ve reached your listing limit';
+    document.getElementById('continueEditingButton').textContent = 'Continue editing listing';
     document.getElementById('listingLimitExplanation').textContent =
       `You have used ${used} listings in the last 7 days (current maximum ${allowance}). Upgrading raises the maximum; it does not reset the ${used} already used. For example, Seller allows 12 total in this rolling window, so at 10 used you can post 2 more.`;
     document.getElementById('upgradeChoices').innerHTML = plans.length
@@ -813,6 +823,29 @@
     document.getElementById('topupChoiceDescription').textContent = `One-time $${blockPrice.toFixed(2)}. Adds ${blockSize} listing credits on top of your current limit. Unused credits expire at the same local time seven calendar days after payment is confirmed.`;
     document.getElementById('topupChoiceButton').textContent = `Add ${blockSize} for $${blockPrice.toFixed(2)}`;
     document.getElementById('topupChoiceButton').hidden = listingControls.listing_limits_enabled !== true;
+    document.getElementById('topupChoiceCard').hidden = listingControls.listing_limits_enabled !== true;
+    document.getElementById('listingLimitDialog').showModal();
+  }
+
+  function showPriceCapDialog(price) {
+    const q = listingControls?.quota || {};
+    const currentCap = Number(q.price_cap_usd || 0);
+    const currentPlan = String(q.plan_code || 'free').replace(/^./, char => char.toUpperCase());
+    const options = (listingControls?.plans || []).map(plan => ({
+      code: plan.code, name: plan.name, price: Number(plan.price_usd),
+      count: Number(plan.weekly_listing_allowance), cap: Number(plan.price_cap_usd || 0),
+    })).filter(plan => plan.cap >= price);
+    const chosen = options[0];
+    document.getElementById('listingDialogTitle').textContent = 'This listing is over your price cap';
+    document.getElementById('listingLimitExplanation').textContent =
+      `Price cap of $${currentCap.toLocaleString()} on your ${currentPlan} plan is exceeded by your $${price.toLocaleString()} listing. ` +
+      (chosen && listingControls?.premium_plans_enabled === true
+        ? `Upgrade to ${chosen.name}, which allows listing prices up to $${Number(chosen.price_cap_usd).toLocaleString()}, or continue editing and lower the price.`
+        : 'Continue editing and lower the price to meet your current plan limit.');
+    document.getElementById('upgradeChoices').innerHTML = chosen && listingControls?.premium_plans_enabled === true
+      ? `<div class="table-card" style="padding:13px"><strong>Upgrade to ${chosen.name}</strong><p style="font-size:.8rem;color:var(--text-muted);margin:5px 0 10px">Price cap up to $${chosen.cap.toLocaleString()} · ${chosen.count} listings per week · $${chosen.price.toFixed(2)}/30 days</p><button type="button" class="btn btn-primary" data-upgrade-plan="${chosen.code}">Upgrade to ${chosen.name}</button></div>`
+      : '<p style="color:var(--text-muted);font-size:.83rem">No available plan currently supports this price.</p>';
+    document.getElementById('topupChoiceCard').hidden = true;
     document.getElementById('listingLimitDialog').showModal();
   }
 
@@ -851,8 +884,8 @@
       return;
     }
 
-    if (!editProductId && listingControls?.premium_plans_enabled === true && listingControls?.price_cap_enabled && price > Number(listingControls.quota?.price_cap_usd)) {
-      showMsg(msgDiv, `Your current plan allows listings up to $${listingControls.quota.price_cap_usd}.`, 'error');
+    if (!editProductId && listingControls?.price_cap_enabled && price > Number(listingControls.quota?.price_cap_usd)) {
+      showPriceCapDialog(price);
       return;
     }
     if (!editProductId && listingControls?.listing_limits_enabled) {
@@ -907,7 +940,15 @@
           .insert({ ...productData, seller_id: currentUser.id })
           .select('id')
           .single();
-        if (error) throw error;
+        if (error) {
+          if (String(error.message || '').includes('Price cap of $')) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-tag"></i> Sell Now';
+            showPriceCapDialog(price);
+            return;
+          }
+          throw error;
+        }
         productId = data.id;
       }
 

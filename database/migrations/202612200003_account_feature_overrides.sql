@@ -85,7 +85,10 @@ BEGIN
   RETURN jsonb_build_object('quota', public.getQuota(p_user_id),
     'listing_limits_enabled', public.metups_feature_enabled_for_user(p_user_id,'listing_limits'),
     'price_cap_enabled', public.metups_feature_enabled_for_user(p_user_id,'price_cap'),
-    'premium_plans_enabled', public.metups_feature_enabled_for_user(p_user_id,'premium_plans'));
+    'premium_plans_enabled', public.metups_feature_enabled_for_user(p_user_id,'premium_plans'),
+    'plans', (SELECT COALESCE(jsonb_agg(jsonb_build_object('code',code,'name',name,'price_usd',price_usd,'billing_period_days',billing_period_days,
+      'weekly_listing_allowance',weekly_listing_allowance,'price_cap_usd',price_cap_usd) ORDER BY rank),'[]'::jsonb)
+      FROM public.subscription_plans WHERE is_active AND code <> 'free'));
 END $$;
 
 CREATE OR REPLACE FUNCTION public.enforce_listing_entitlements()
@@ -112,7 +115,9 @@ BEGIN
     END IF;
   END IF;
   IF COALESCE(cap_on,false) AND ent.price_cap_usd IS NOT NULL AND NEW.price > ent.price_cap_usd THEN
-    RAISE EXCEPTION 'PRICE_CAP_EXCEEDED' USING ERRCODE='P0002';
+    RAISE EXCEPTION 'Price cap of $% exceeded. Your % plan allows listings up to $%.',
+      ent.price_cap_usd, COALESCE((SELECT name FROM public.subscription_plans p JOIN public.user_entitlements ue ON ue.plan_code=p.code WHERE ue.user_id=NEW.seller_id),'Free'), ent.price_cap_usd
+      USING ERRCODE='P0002';
   END IF;
   RETURN NEW;
 END $$;

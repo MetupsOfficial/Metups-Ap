@@ -7,6 +7,21 @@ export function slugify(value = '') {
 }
 export function siteUrl(env = {}) { return String(env.SITE_URL || SITE).replace(/\/+$/, ''); }
 
+function publicImageUrl(value, supabaseUrl) {
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) return String(value).replace(/^http:/i, 'https:');
+  return `${supabaseUrl}/storage/v1/object/public/${BUCKET}/${String(value).replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
+}
+
+function openGraphImageType(image) {
+  let pathname = '';
+  try { pathname = new URL(image, SITE).pathname.toLowerCase(); } catch {}
+  if (/\.jpe?g$/.test(pathname)) return 'image/jpeg';
+  if (/\.png$/.test(pathname)) return 'image/png';
+  if (/\.gif$/.test(pathname)) return 'image/gif';
+  return '';
+}
+
 export function html(value = '') {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -83,7 +98,7 @@ export async function listings(env, origin, { id, category, city, offset = 0, li
     });
     if(publicRows!==null){
       const {url}=await config(env,origin);
-      return publicRows.map(row=>({...row,image_url:row.image_url?(/^https:\/\//i.test(row.image_url)?row.image_url:`${url}/storage/v1/object/public/${BUCKET}/${row.image_url.split('/').map(encodeURIComponent).join('/')}`):''}));
+      return publicRows.map(row=>({...row,image_url:publicImageUrl(row.image_url,url)}));
     }
   }
   const filters = { select: 'id,title,description,price,condition,location,category,sold,is_active,created_at,updated_at,sold_at', order: 'updated_at.desc.nullslast,created_at.desc', limit: String(limit) };
@@ -106,7 +121,7 @@ export async function listings(env, origin, { id, category, city, offset = 0, li
   }
   const first = new Map();
   for (const row of imageRows) if (!first.has(String(row.product_id))) {
-    first.set(String(row.product_id), /^https:\/\//i.test(row.image_url) ? row.image_url : `${url}/storage/v1/object/public/${BUCKET}/${row.image_url.split('/').map(encodeURIComponent).join('/')}`);
+    first.set(String(row.product_id), publicImageUrl(row.image_url,url));
   }
   return rows.map(row => ({ ...row, image_url: first.get(String(row.id)) || '' }));
 }
@@ -122,10 +137,12 @@ export function card(item, index = 1) {
 }
 
 export function metadata({ title, description, canonical, image = `${SITE}/assets/icons/og-image.jpg`, type = 'website', supabaseUrl = '' }) {
+  const imageType = openGraphImageType(image);
   const fields = [
     ['name','description',description], ['name','robots','index,follow,max-image-preview:large'],
     ['property','og:type',type], ['property','og:site_name','Metups'], ['property','og:title',title],
     ['property','og:description',description], ['property','og:url',canonical], ['property','og:image',image],
+    ['property','og:image:secure_url',image], ...(imageType ? [['property','og:image:type',imageType]] : []),
     ['property','og:image:alt',title], ['property','og:locale','en_ZW'], ['name','twitter:card','summary_large_image'],
     ['name','twitter:title',title], ['name','twitter:description',description], ['name','twitter:image',image]
   ];

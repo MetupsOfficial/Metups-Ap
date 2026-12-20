@@ -649,16 +649,59 @@
   };
 
   // ── Upload images to storage ──
+  async function normalizeListingImage(file) {
+    if (file.type && !file.type.startsWith('image/')) throw new Error(`${file.name} is not a supported image.`);
+
+    let source;
+    let objectUrl = '';
+    let bitmap = null;
+    try {
+      if ('createImageBitmap' in window) {
+        bitmap = await createImageBitmap(file);
+        source = bitmap;
+      } else {
+        objectUrl = URL.createObjectURL(file);
+        source = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error(`${file.name} could not be opened. Please use a JPG or PNG photo.`));
+          img.src = objectUrl;
+        });
+      }
+
+      const scale = Math.min(1, 1800 / Math.max(source.width, source.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(source.width * scale));
+      canvas.height = Math.max(1, Math.round(source.height * scale));
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('Could not prepare the image for upload.');
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+      const jpeg = await new Promise((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error(`${file.name} could not be converted to JPG.`)), 'image/jpeg', 0.9);
+      });
+      const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]+/gi, '-').slice(0, 80) || 'listing-photo';
+      return new File([jpeg], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: file.lastModified });
+    } finally {
+      bitmap?.close();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
+  }
+
   async function uploadImages(productId) {
     for (let i = 0; i < selectedFiles.length; i++) {
-      const file     = selectedFiles[i];
+      document.getElementById('uploadStatus').textContent = `Preparing image ${i+1} of ${selectedFiles.length}…`;
+      const file = await normalizeListingImage(selectedFiles[i]);
+      selectedFiles[i] = file;
       const filePath = `users/${currentUser.id}/${productId}/${Date.now()}_${file.name}`;
 
       document.getElementById('uploadStatus').textContent = `Uploading image ${i+1} of ${selectedFiles.length}…`;
 
       const { error: uploadError } = await supabaseClient.storage
         .from(IMAGES_BUCKET)
-        .upload(filePath, file, { cacheControl: '3600', upsert: false });
+        .upload(filePath, file, { cacheControl: '3600', contentType: 'image/jpeg', upsert: false });
 
       if (uploadError) throw new Error('Image upload failed: ' + uploadError.message);
 

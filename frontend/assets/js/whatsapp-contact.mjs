@@ -25,6 +25,8 @@ export function buildMetupsListingUrl(product, baseUrl = globalThis.location?.or
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'listing';
+    .replace(/^-|-$/g, '')
+    .slice(0, 60)
+    .replace(/-$/g, '') || 'listing';
   return `${String(baseUrl).replace(/\/$/, '')}/product/${encodeURIComponent(product.id)}-${slug}`;
 }

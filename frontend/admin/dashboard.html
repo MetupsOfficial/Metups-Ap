@@ -11,7 +11,6 @@
   <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Dashboard | Metups"><meta name="twitter:description" content="Private dashboard for Metups administrators."><meta name="twitter:image" content="https://metups.com/assets/icons/og-image.jpg">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
 
-  <script src="/assets/js/chart.min.js" defer></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -19,8 +18,8 @@
       --navy:       #0A1628;
       --navy-light: #0F1F3A;
       --navy-mid:   #142040;
-      --blue:       #1E3ECC;
-      --blue-mid:   #2D55E8;
+      --blue:       #2BB5A0;
+      --blue-mid:   #2BB5A0;
       --teal:       #4DD9C0;
       --teal-dark:  #2BB5A0;
       --teal-lite:  rgba(77,217,192,.12);
@@ -32,7 +31,7 @@
       --error:      #FF5252;
       --warn:       #FFB347;
       --success:    #4DD9C0;
-      --sidebar-w:  240px;
+      --sidebar-w:  264px;
     }
 
     html, body { height: 100%; }
@@ -40,7 +39,7 @@
     body {
       background: var(--navy);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: 'DM Sans', sans-serif;
       font-size: 14px;
       display: flex;
       overflow: hidden;
@@ -109,18 +108,24 @@
     nav { flex: 1; padding: 12px 0; }
 
     .nav-section {
-      padding: 8px 20px 4px;
+      padding: 8px 16px 5px;
       font-size: .6rem;
       text-transform: uppercase;
       letter-spacing: 1.5px;
       color: var(--text-muted);
     }
 
+    .nav-group { margin: 5px 10px; border: 1px solid transparent; border-radius: 12px; overflow: hidden; }
+    .nav-group[open] { background: rgba(255,255,255,.018); border-color: var(--border); }
+    .nav-group > summary { list-style: none; cursor: pointer; }
+    .nav-group > summary::-webkit-details-marker { display: none; }
+    .nav-group > summary::after { content: '⌄'; float: right; color: var(--text-muted); transition: transform .18s; }
+    .nav-group[open] > summary::after { transform: rotate(180deg); }
     .nav-item {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 9px 20px;
+      padding: 10px 14px;
       cursor: pointer;
       color: var(--text-muted);
       font-size: .82rem;
@@ -137,7 +142,8 @@
       font-weight: 700;
     }
 
-    .nav-item .icon { width: 16px; text-align: center; font-size: .85rem; }
+    .nav-item .icon { width: 22px; height:22px; flex:0 0 22px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; background:rgba(255,255,255,.07); text-align:center; font-size:.72rem; }
+    .nav-item.active .icon { background:var(--teal); color:var(--navy); }
 
     .nav-badge {
       margin-left: auto;
@@ -162,7 +168,7 @@
     .logout-btn {
       width: 100%;
       background: rgba(255,82,82,.1);
-      color: #FF8A8A;
+      color: var(--error);
       border: 1px solid rgba(255,82,82,.2);
       border-radius: 8px;
       padding: 9px;
@@ -189,7 +195,8 @@
       position: sticky;
       top: 0;
       z-index: 50;
-      background: var(--navy-light);
+      background: rgba(15,31,58,.94);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
       padding: 14px 28px;
       display: flex;
@@ -231,7 +238,7 @@
     }
 
     /* ── Section pages ── */
-    .section { display: none; padding: 28px; }
+    .section { display: none; padding: clamp(18px,3vw,36px); max-width: 1600px; width:100%; margin:0 auto; }
     .section.active { display: block; }
 
     .workspace-hero { margin-bottom: 22px; }
@@ -245,7 +252,7 @@
     .mcc-status { display:inline-block; border-radius:999px; padding:3px 8px; font-size:.68rem; text-transform:capitalize; background:rgba(255,255,255,.08); color:var(--text-muted); }
     .mcc-status.open { color:var(--teal); background:var(--teal-lite); }
     .mcc-status.in_progress { color:var(--warn); background:rgba(255,179,71,.12); }
-    .mcc-status.blocked { color:#FF8A8A; background:rgba(255,82,82,.12); }
+    .mcc-status.blocked { color:var(--error); background:rgba(255,82,82,.12); }
     .mcc-status.complete { color:var(--teal); }
 
     /* ── KPI cards ── */
@@ -257,10 +264,10 @@
     }
 
     .kpi-card {
-      background: var(--card-bg);
+      background: linear-gradient(145deg,rgba(255,255,255,.065),rgba(255,255,255,.025));
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px 20px;
+      border-radius: 18px;
+      padding: 20px;
     }
 
     .kpi-label {
@@ -468,9 +475,9 @@
 
     .badge.active  { background: rgba(77,217,192,.15); color: var(--teal); }
     .badge.sold    { background: rgba(45,85,232,.2);   color: #7EB3FF; }
-    .badge.removed { background: rgba(255,82,82,.15);  color: #FF8A8A; }
+    .badge.removed { background: rgba(255,82,82,.15);  color: var(--error); }
     .badge.flagged { background: rgba(255,179,71,.15); color: var(--warn); }
-    .badge.banned  { background: rgba(255,82,82,.15);  color: #FF8A8A; }
+    .badge.banned  { background: rgba(255,82,82,.15);  color: var(--error); }
     .badge.pending { background: rgba(255,179,71,.15); color: var(--warn); }
 
     .role-badge {
@@ -593,7 +600,7 @@
 
     .btn-danger {
       background: rgba(255,82,82,.15);
-      color: #FF8A8A;
+      color: var(--error);
       border: 1px solid rgba(255,82,82,.3);
       border-radius: 8px;
       padding: 9px 20px;
@@ -856,7 +863,7 @@
     }
 
     .alert-banner.warn { background: rgba(255,179,71,.1); border: 1px solid rgba(255,179,71,.25); color: var(--warn); }
-    .alert-banner.error { background: rgba(255,82,82,.1); border: 1px solid rgba(255,82,82,.25); color: #FF8A8A; }
+    .alert-banner.error { background: rgba(255,82,82,.1); border: 1px solid rgba(255,82,82,.25); color: var(--error); }
 
     /* Attention items */
     .attention-item {
@@ -903,8 +910,46 @@
     /* Standalone WhatsApp poster workspace. */
     @font-face { font-family:Nunito; src:url('/assets/css/fonts/nunito-variable.woff2') format('woff2'); font-style:normal; font-weight:200 1000; font-display:swap; }
     @font-face { font-family:'DM Sans'; src:url('/assets/css/fonts/dm-sans-variable.woff2') format('woff2'); font-style:normal; font-weight:100 1000; font-display:swap; }
+    h1,h2,h3 { font-family:Nunito,sans-serif; }
+    .admin-card { margin:12px 10px 4px; padding:12px; border:1px solid var(--border); border-radius:14px; background:rgba(255,255,255,.025); }
+    .table-card,.chart-card,.poster-panel { border-radius:18px; background:rgba(15,31,58,.74); border-color:var(--border); box-shadow:0 12px 36px rgba(0,0,0,.12); }
+    .table-card { overflow-x:auto; }
+    .table-header { gap:12px; flex-wrap:wrap; }
+    button,.filter-select,.search-input { font-family:'DM Sans',sans-serif; }
+    .admin-page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; margin:3px 0 23px; }
+    .admin-page-head h1 { color:var(--white); font-size:clamp(1.55rem,2.6vw,2.2rem); letter-spacing:-.04em; }
+    .admin-page-head p { color:var(--text-muted); margin-top:6px; }
+    .range-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .range-tabs { display:flex; gap:4px; padding:4px; background:rgba(255,255,255,.035); border:1px solid var(--border); border-radius:12px; }
+    .range-tab { border-radius:9px; }
+    .analytics-tabs { display:flex; gap:6px; overflow-x:auto; padding:0 0 15px; margin-bottom:16px; border-bottom:1px solid var(--border); }
+    .atab { flex:0 0 auto; border:1px solid transparent; background:transparent; color:var(--text-muted); padding:8px 13px; border-radius:999px; cursor:pointer; font-size:.76rem; }
+    .atab.active { color:var(--navy); background:var(--teal); font-weight:800; }
+    .overview-grid { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr); gap:16px; }
+    .overview-card { background:rgba(15,31,58,.74); border:1px solid var(--border); border-radius:18px; padding:20px; min-width:0; }
+    .overview-card h2 { font-size:.95rem; color:var(--white); margin-bottom:15px; }
+    .trend-list { display:grid; gap:9px; }
+    .trend-row { display:grid; grid-template-columns:72px 1fr 54px; align-items:center; gap:10px; font-size:.72rem; color:var(--text-muted); }
+    .trend-track { height:9px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.06); }
+    .trend-fill { height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--teal-dark),var(--teal)); }
+    .trend-count { color:var(--text); text-align:right; font-variant-numeric:tabular-nums; }
+    .overview-list { display:grid; gap:11px; }
+    .overview-list-row { display:flex; justify-content:space-between; gap:12px; font-size:.78rem; }
+    .overview-list-row span:first-child { color:var(--text-muted); }
+    .loading-state { min-height:180px; display:grid; place-items:center; color:var(--text-muted); }
+    .nav-group .nav-item { margin:1px 0; }
+    .nav-group .nav-item:last-child { margin-bottom:6px; }
+    .nav-group .nav-section { color:var(--text-muted); }
+    @media(max-width:1000px) { .overview-grid { grid-template-columns:1fr; } }
+    @media(max-width:600px) {
+      .admin-page-head { align-items:flex-start; flex-direction:column; }
+      #topbar { padding:12px 14px; gap:8px; }
+      #topbar .search-input { width:min(38vw,190px); }
+      .refreshed { display:none; }
+      .trend-row { grid-template-columns:60px 1fr 42px; }
+    }
     .poster-layout { display:grid; grid-template-columns:minmax(280px,.85fr) minmax(360px,1.15fr); gap:18px; align-items:start; }
-    .poster-panel { background:var(--card-bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+    .poster-panel { background:rgba(15,31,58,.74); border:1px solid var(--border); border-radius:18px; overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,.12); }
     .poster-panel-head { padding:15px 17px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:12px; }
     .poster-panel-head h3 { color:var(--white); font-size:.9rem; }
     .poster-queue { max-height:calc(100vh - 245px); min-height:350px; overflow-y:auto; }
@@ -950,57 +995,40 @@
   </div>
 
   <nav>
-    <div class="nav-section">Executive</div>
-    <div class="nav-item active" data-section="analytics" data-department="executive" onclick="navigate('analytics')">
-      <span class="icon">◈</span> Executive Dashboard
-    </div>
-
-    <div class="nav-section">Marketplace Operations</div>
-    <div class="nav-item" data-section="users" data-department="people" onclick="navigate('users')" data-min-role="1">
-      <span class="icon">👥</span> People &amp; Accounts
-    </div>
-    <div class="nav-item" data-section="listings" data-department="marketplace" onclick="navigate('listings')" data-min-role="2">
-      <span class="icon">🏷️</span> Listings
-    </div>
-    <div class="nav-item" data-section="whatsapp-poster" onclick="navigate('whatsapp-poster')" data-min-role="1">
-      <span class="icon">▣</span> WhatsApp Group Poster
-    </div>
-    <div class="nav-item" data-section="moderation" data-department="trust_safety" onclick="navigate('moderation')" data-min-role="2">
-      <span class="icon">⚑</span> Trust &amp; Safety
-      <span class="nav-badge" id="flagBadge" style="display:none">0</span>
-    </div>
-
-    <div class="nav-section">Company Operations</div>
-    <div class="nav-item" data-section="workspace" data-workspace="customer_success" data-department="customer_success" onclick="navigateWorkspace('customer_success')" data-min-role="1">
-      <span class="icon">♡</span> Customer Success
-    </div>
-    <div class="nav-item" data-section="workspace" data-workspace="growth" data-department="growth" onclick="navigateWorkspace('growth')" data-min-role="1">
-      <span class="icon">↗</span> Growth Department
-    </div>
-    <div class="nav-item" data-section="workspace" data-workspace="intelligence" data-department="intelligence" onclick="navigateWorkspace('intelligence')" data-min-role="1">
-      <span class="icon">✦</span> Metups Intelligence
-    </div>
-    <div class="nav-item" data-section="workspace" data-workspace="knowledge" data-department="knowledge" onclick="navigateWorkspace('knowledge')" data-min-role="1">
-      <span class="icon">▤</span> Knowledge Base
-    </div>
-    <div class="nav-item" data-section="workspace" data-workspace="decisions" data-department="decisions" onclick="navigateWorkspace('decisions')" data-min-role="1">
-      <span class="icon">◇</span> Decision Journal
-    </div>
-    <div class="nav-item" data-section="workspace" data-workspace="roadmap" data-department="roadmap" onclick="navigateWorkspace('roadmap')" data-min-role="1">
-      <span class="icon">⌁</span> Vision &amp; Roadmap
-    </div>
-
-    <div class="nav-section">Administration</div>
-    <div class="nav-item" data-section="supporters" onclick="navigate('supporters')" data-min-role="1">
-      <span class="icon">♥</span> Supporters
-      <span class="nav-badge" id="supportBadge" style="display:none">0</span>
-    </div>
-    <div class="nav-item" data-section="admins" onclick="navigate('admins')" data-min-role="0">
-      <span class="icon">🔐</span> Admin Accounts
-    </div>
-    <div class="nav-item" data-section="audit" onclick="navigate('audit')" data-min-role="1">
-      <span class="icon">📋</span> Audit Log
-    </div>
+    <details class="nav-group" open>
+      <summary class="nav-section">Overview</summary>
+      <div class="nav-item active" data-section="analytics" data-department="executive" onclick="navigate('analytics')"><span class="icon">◈</span> Executive overview</div>
+    </details>
+    <details class="nav-group" open>
+      <summary class="nav-section">Users &amp; Listings</summary>
+      <div class="nav-item" data-section="users" data-department="people" onclick="navigate('users')" data-min-role="1"><span class="icon">U</span> People &amp; accounts</div>
+      <div class="nav-item" data-section="listings" data-department="marketplace" onclick="navigate('listings')" data-min-role="2"><span class="icon">L</span> Listings</div>
+      <div class="nav-item" data-section="moderation" data-department="trust_safety" onclick="navigate('moderation')" data-min-role="2"><span class="icon">!</span> Trust &amp; safety<span class="nav-badge" id="flagBadge" style="display:none">0</span></div>
+    </details>
+    <details class="nav-group" open>
+      <summary class="nav-section">Payments</summary>
+      <div class="nav-item" data-section="supporters" onclick="navigate('supporters')" data-min-role="1"><span class="icon">$</span> Payments &amp; supporters<span class="nav-badge" id="supportBadge" style="display:none">0</span></div>
+    </details>
+    <details class="nav-group" open>
+      <summary class="nav-section">WhatsApp</summary>
+      <div class="nav-item" data-section="whatsapp" onclick="navigate('whatsapp')" data-min-role="1"><span class="icon">W</span> Activity</div>
+      <div class="nav-item" data-section="whatsapp-poster" onclick="navigate('whatsapp-poster')" data-min-role="1"><span class="icon">↗</span> Group poster</div>
+    </details>
+    <details class="nav-group">
+      <summary class="nav-section">System</summary>
+      <div class="nav-item" data-section="admins" onclick="navigate('admins')" data-min-role="0"><span class="icon">A</span> Admin accounts</div>
+      <div class="nav-item" data-section="audit" onclick="navigate('audit')" data-min-role="1"><span class="icon">⌕</span> Audit log</div>
+      <div class="nav-item" data-section="feature-flags" onclick="navigate('feature-flags')" data-min-role="1"><span class="icon">F</span> Release controls</div>
+    </details>
+    <details class="nav-group">
+      <summary class="nav-section">Operations records</summary>
+      <div class="nav-item" data-section="workspace" data-workspace="customer_success" data-department="customer_success" onclick="navigateWorkspace('customer_success')" data-min-role="1"><span class="icon">C</span> Customer success</div>
+      <div class="nav-item" data-section="workspace" data-workspace="growth" data-department="growth" onclick="navigateWorkspace('growth')" data-min-role="1"><span class="icon">G</span> Growth records</div>
+      <div class="nav-item" data-section="workspace" data-workspace="intelligence" data-department="intelligence" onclick="navigateWorkspace('intelligence')" data-min-role="1"><span class="icon">I</span> Intelligence records</div>
+      <div class="nav-item" data-section="workspace" data-workspace="knowledge" data-department="knowledge" onclick="navigateWorkspace('knowledge')" data-min-role="1"><span class="icon">K</span> Knowledge records</div>
+      <div class="nav-item" data-section="workspace" data-workspace="decisions" data-department="decisions" onclick="navigateWorkspace('decisions')" data-min-role="1"><span class="icon">D</span> Decision journal</div>
+      <div class="nav-item" data-section="workspace" data-workspace="roadmap" data-department="roadmap" onclick="navigateWorkspace('roadmap')" data-min-role="1"><span class="icon">R</span> Roadmap records</div>
+    </details>
   </nav>
 
   <div class="sidebar-footer">
@@ -1013,317 +1041,45 @@
   <div id="topbar">
     <button id="hamburger" onclick="toggleSidebar()">☰</button>
     <h2 id="pageTitle">Analytics</h2>
-    <input class="search-input" id="universalSearch" type="search" placeholder="Search MCC…" oninput="searchMcc()" style="max-width:210px">
+    <input class="search-input" id="universalSearch" type="search" placeholder="Search operations records…" oninput="searchMcc()" style="max-width:230px">
     <span class="refreshed" id="refreshedAt"></span>
     <button class="refresh-btn" onclick="refreshCurrentSection()">
       <span id="refreshIcon">↻</span> Refresh
     </button>
   </div>
 
-  <!-- ── ANALYTICS SECTION ── -->
+  <!-- Executive overview and WhatsApp activity -->
   <div class="section active" id="section-analytics">
-
-    <!-- Top bar: period tabs + date range -->
-    <div class="analytics-topbar">
-      <div class="analytics-tabs">
-        <button class="atab active" onclick="switchTab('overview',this)">Overview</button>
-        <button class="atab" onclick="switchTab('growth',this)">Growth</button>
-        <button class="atab" onclick="switchTab('marketplace',this)">Marketplace</button>
-        <button class="atab" onclick="switchTab('engagement',this)">Engagement</button>
-        <button class="atab" onclick="switchTab('geography',this)">Geography</button>
-        <button class="atab" onclick="switchTab('revenue',this)">Revenue</button>
-        <button class="atab" onclick="switchTab('whatsapp',this)">WhatsApp Activity</button>
-      </div>
-      <div class="range-row">
-        <div class="range-tabs">
-          <button class="range-tab active" onclick="setRange(7,'daily',this)">7D</button>
-          <button class="range-tab" onclick="setRange(30,'daily',this)">30D</button>
-          <button class="range-tab" onclick="setRange(90,'weekly',this)">90D</button>
-          <button class="range-tab" onclick="setRange(365,'monthly',this)">1Y</button>
-          <button class="range-tab" onclick="setRange(1825,'yearly',this)">All</button>
-        </div>
-        <button class="export-btn" id="exportBtn" onclick="showExportMenu()">
-          ↓ Export
-          <div class="export-menu" id="exportMenu">
-            <div onclick="exportCSV()">📄 Export CSV</div>
-            <div onclick="exportPDF()">📑 Export PDF</div>
-          </div>
-        </button>
-      </div>
+    <div class="admin-page-head">
+      <div><div class="workspace-eyebrow">Marketplace pulse</div><h1>Executive overview</h1><p>Core marketplace activity and current platform signals.</p></div>
+      <div class="range-row"><div class="range-tabs"><button class="range-tab active" onclick="setRange(7,'daily',this)">7D</button><button class="range-tab" onclick="setRange(30,'daily',this)">30D</button><button class="range-tab" onclick="setRange(90,'weekly',this)">90D</button><button class="range-tab" onclick="setRange(365,'monthly',this)">1Y</button></div><button class="export-btn" onclick="exportCSV()">↓ CSV</button><button class="export-btn" onclick="exportPDF()">↓ PDF</button></div>
     </div>
-
-    <!-- ── OVERVIEW TAB ── -->
-    <div class="atab-content active" id="tab-overview">
-
-      <!-- KPI grid -->
+    <div class="analytics-tabs" role="tablist" aria-label="Analytics views">
+      <button class="atab active" role="tab" aria-selected="true" data-tab="overview" onclick="switchTab('overview',this)">Overview</button>
+      <button class="atab" role="tab" aria-selected="false" data-tab="growth" onclick="switchTab('growth',this)">Growth</button>
+      <button class="atab" role="tab" aria-selected="false" data-tab="marketplace" onclick="switchTab('marketplace',this)">Marketplace</button>
+      <button class="atab" role="tab" aria-selected="false" data-tab="engagement" onclick="switchTab('engagement',this)">Engagement</button>
+      <button class="atab" role="tab" aria-selected="false" data-tab="geography" onclick="switchTab('geography',this)">Geography</button>
+      <button class="atab" role="tab" aria-selected="false" data-tab="revenue" onclick="switchTab('revenue',this)">Revenue</button>
+    </div>
+    <div id="analyticsStatus" class="loading-state">Loading dashboard data…</div>
+    <div id="executiveContent" style="display:none">
       <div class="kpi-grid" id="kpiGrid"></div>
-
-      <!-- Alert banners (threshold alerts) -->
-      <div id="alertBanners" style="margin-bottom:16px"></div>
-
-      <!-- Growth + DAU -->
-      <div class="chart-grid mb20">
-        <div class="chart-card full">
-          <div class="chart-header">
-            <span class="chart-title">Growth Over Time</span>
-            <div style="display:flex;gap:10px;align-items:center">
-              <label style="display:flex;align-items:center;gap:6px;font-size:.72rem;color:var(--text-muted);cursor:pointer">
-                <input type="checkbox" id="showGMVLine" onchange="toggleGMVLine()" style="accent-color:var(--teal)"> GMV overlay
-              </label>
-            </div>
-          </div>
-          <canvas id="growthChart" height="75"></canvas>
-        </div>
+      <div class="overview-grid">
+        <section class="overview-card"><h2>Daily events</h2><div id="activityTrend" class="trend-list"></div></section>
+        <section class="overview-card"><h2>Marketplace snapshot</h2><div id="marketSnapshot" class="overview-list"></div></section>
+        <section class="overview-card"><h2>Listings by category</h2><div id="categorySnapshot" class="overview-list"></div></section>
+        <section class="overview-card"><h2>Seller funnel</h2><div id="funnelSnapshot" class="overview-list"></div></section>
       </div>
-
-      <!-- Category + Listing age -->
-      <div class="chart-grid mb20">
-        <div class="chart-card">
-          <div class="chart-header"><span class="chart-title">Listings by Category</span></div>
-          <canvas id="categoryChart" height="200"></canvas>
-        </div>
-        <div class="chart-card">
-          <div class="chart-header">
-            <span class="chart-title">Listing Age Health</span>
-            <span class="chart-hint">Stale = 30d+ unsold</span>
-          </div>
-          <canvas id="ageChart" height="200"></canvas>
-        </div>
-      </div>
-
-      <!-- Funnel + Health -->
-      <div class="chart-grid mb20">
-        <div class="chart-card">
-          <div class="chart-header"><span class="chart-title">User Funnel</span></div>
-          <div class="funnel-wrap" id="funnelWrap"></div>
-        </div>
-        <div class="chart-card">
-          <div class="chart-header"><span class="chart-title">Platform Health</span></div>
-          <div class="status-grid" id="healthGrid"></div>
-          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
-            <div class="chart-title" style="margin-bottom:10px;font-size:.78rem">Attention Needed</div>
-            <div id="attentionItems"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Top listings table -->
-      <div class="table-card">
-        <div class="table-header"><h3>Top Listings by Views</h3></div>
-        <table>
-          <thead><tr>
-            <th>Title</th><th>Category</th><th>Price</th>
-            <th>City</th><th>Views</th><th>Age</th><th>Messages</th>
-          </tr></thead>
-          <tbody id="topListingsBody"></tbody>
-        </table>
-      </div>
+      <section class="table-card" style="margin-top:16px"><div class="table-header"><h3>Top listings by views</h3></div><table><thead><tr><th>Listing</th><th>Category</th><th>Price</th><th>City</th><th>Views</th><th>Age</th><th>Messages</th></tr></thead><tbody id="topListingsBody"></tbody></table></section>
     </div>
+  </div>
 
-    <!-- ── GROWTH TAB ── -->
-    <div class="atab-content" id="tab-growth">
-      <div class="kpi-row" id="growthKpis"></div>
-
-      <div class="chart-grid mb20">
-        <div class="chart-card full">
-          <div class="chart-header">
-            <span class="chart-title">User Acquisition</span>
-            <span class="chart-hint">Bars = new signups · Line = 7-day rolling avg</span>
-          </div>
-          <canvas id="acquisitionChart" height="80"></canvas>
-        </div>
-      </div>
-
-      <div class="chart-grid mb20">
-        <div class="chart-card full">
-          <div class="chart-header">
-            <span class="chart-title">Listings Velocity — Supply vs Sales</span>
-            <span class="chart-hint">Gap narrowing = healthy sell-through</span>
-          </div>
-          <canvas id="velocityChart" height="80"></canvas>
-        </div>
-      </div>
-
-      <div class="chart-grid mb20">
-        <div class="chart-card full">
-          <div class="chart-header">
-            <span class="chart-title">Daily Active Users</span>
-            <span class="chart-hint">Users who listed or messaged that day</span>
-          </div>
-          <canvas id="dauChart" height="75"></canvas>
-        </div>
-      </div>
-
-      <!-- Cohort retention table -->
-      <div class="table-card">
-        <div class="table-header">
-          <h3>Weekly Cohort Retention</h3>
-          <span style="font-size:.72rem;color:var(--text-muted)">% of signup cohort still active each week</span>
-        </div>
-        <div id="cohortTable" style="overflow-x:auto"></div>
-      </div>
-    </div>
-
-    <!-- ── MARKETPLACE TAB ── -->
-    <div class="atab-content" id="tab-marketplace">
-      <div class="kpi-row" id="marketplaceKpis"></div>
-
-      <!-- Supply vs Demand table -->
-      <div class="table-card mb20">
-        <div class="table-header"><h3>Supply vs Demand by Category</h3></div>
-        <table>
-          <thead><tr>
-            <th>Category</th><th>Listings</th><th>Sold</th>
-            <th>Sell-Through</th><th>Conversations</th>
-            <th>Avg Sold Price</th><th>GMV</th><th>Health</th>
-          </tr></thead>
-          <tbody id="supplyDemandBody"></tbody>
-        </table>
-      </div>
-
-      <!-- Price distribution + sell-through -->
-      <div class="chart-grid mb20">
-        <div class="chart-card">
-          <div class="chart-header">
-            <span class="chart-title">Price Distribution</span>
-            <span class="chart-hint">Listed vs Sold</span>
-          </div>
-          <canvas id="priceDistChart" height="200"></canvas>
-        </div>
-        <div class="chart-card">
-          <div class="chart-header">
-            <span class="chart-title">Sell-Through Rate by Category</span>
-            <span class="chart-hint">% of listings that sold</span>
-          </div>
-          <canvas id="sellThroughChart" height="200"></canvas>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── ENGAGEMENT TAB ── -->
-    <div class="atab-content" id="tab-engagement">
-      <div class="kpi-row" id="engagementKpis"></div>
-
-      <div class="chart-grid mb20">
-        <div class="chart-card full">
-          <div class="chart-header">
-            <span class="chart-title">Message Activity Over Time</span>
-          </div>
-          <canvas id="messageChart" height="75"></canvas>
-        </div>
-      </div>
-
-      <div class="chart-grid mb20">
-        <div class="chart-card">
-          <div class="chart-header">
-            <span class="chart-title">Seller Response Time</span>
-            <span class="chart-hint">Time to first reply</span>
-          </div>
-          <canvas id="responseTimeChart" height="200"></canvas>
-        </div>
-        <div class="chart-card">
-          <div class="chart-header">
-            <span class="chart-title">Conversation Funnel</span>
-          </div>
-          <div class="funnel-wrap" id="convFunnelWrap"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── GEOGRAPHY TAB ── -->
-    <div class="atab-content" id="tab-geography">
-      <div class="kpi-row" id="geographyKpis"></div>
-
-      <div class="chart-grid mb20">
-        <div class="chart-card full">
-          <div class="chart-header"><span class="chart-title">Listings by City</span></div>
-          <canvas id="cityChart" height="80"></canvas>
-        </div>
-      </div>
-
-      <div class="table-card">
-        <div class="table-header"><h3>City Performance</h3></div>
-        <table>
-          <thead><tr>
-            <th>City</th><th>Country</th><th>Listings</th>
-            <th>Sellers</th><th>Sold</th><th>Sell-Through</th>
-            <th>Conversations</th><th>GMV</th>
-          </tr></thead>
-          <tbody id="cityPerfBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- ── REVENUE TAB ── -->
-    <div class="atab-content" id="tab-revenue">
-      <div class="kpi-row" id="revenueKpis"></div>
-
-      <div class="chart-grid mb20">
-        <div class="chart-card full">
-          <div class="chart-header">
-            <span class="chart-title">Gross Merchandise Value (GMV)</span>
-            <span class="chart-hint">Total value of all sold items</span>
-          </div>
-          <canvas id="gmvChart" height="75"></canvas>
-        </div>
-      </div>
-
-      <div class="chart-grid mb20">
-        <div class="chart-card">
-          <div class="chart-header">
-            <span class="chart-title">Projected Fee Revenue (3%)</span>
-            <span class="chart-hint">When charging starts</span>
-          </div>
-          <canvas id="feeChart" height="200"></canvas>
-        </div>
-        <div class="chart-card">
-          <div class="chart-header">
-            <span class="chart-title">GMV by Category</span>
-          </div>
-          <canvas id="gmvCategoryChart" height="200"></canvas>
-        </div>
-      </div>
-
-      <!-- Revenue table -->
-      <div class="table-card">
-        <div class="table-header">
-          <h3>Revenue Summary</h3>
-          <span style="font-size:.72rem;color:var(--text-muted)">
-            Based on 3% fee model — projections only
-          </span>
-        </div>
-        <table>
-          <thead><tr>
-            <th>Category</th><th>Items Sold</th><th>GMV</th>
-            <th>Avg Price</th><th>Projected Fee (3%)</th>
-          </tr></thead>
-          <tbody id="revenueTableBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- ── WHATSAPP ACTIVITY TAB ── -->
-    <div class="atab-content" id="tab-whatsapp">
-      <div class="kpi-grid" id="whatsappKpis"></div>
-      <div class="chart-grid mb20">
-        <div class="chart-card full">
-          <div class="chart-header"><span class="chart-title">WhatsApp Activity</span><span class="chart-hint">Messages, searches, and product selections</span></div>
-          <canvas id="whatsappActivityChart" height="75"></canvas>
-        </div>
-      </div>
-      <div class="chart-grid mb20">
-        <div class="chart-card">
-          <div class="chart-header"><span class="chart-title">Parser Confidence</span><span class="chart-hint">Average valid AI classification confidence</span></div>
-          <canvas id="whatsappConfidenceChart" height="200"></canvas>
-        </div>
-        <div class="table-card">
-          <div class="table-header"><h3>Top Intents</h3></div>
-          <table><thead><tr><th>Intent</th><th>Classifications</th><th>Avg. confidence</th></tr></thead><tbody id="whatsappIntentsBody"></tbody></table>
-        </div>
-      </div>
-    </div>
-
-  </div><!-- /section-analytics -->
+  <div class="section" id="section-whatsapp">
+    <div class="admin-page-head"><div><div class="workspace-eyebrow">WhatsApp channel</div><h1>Activity</h1><p>Message, search, and product selection trends from the bot.</p></div><div class="range-row"><div class="range-tabs"><button class="range-tab active" onclick="setRange(7,'daily',this)">7D</button><button class="range-tab" onclick="setRange(30,'daily',this)">30D</button><button class="range-tab" onclick="setRange(90,'weekly',this)">90D</button><button class="range-tab" onclick="setRange(365,'monthly',this)">1Y</button></div></div></div>
+    <div id="whatsappStatus" class="loading-state">Loading WhatsApp activity…</div>
+    <div id="whatsappContent" style="display:none"><div class="kpi-grid" id="whatsappKpis"></div><div class="overview-grid"><section class="overview-card"><h2>Daily activity</h2><div id="whatsappTrend" class="trend-list"></div></section><section class="overview-card"><h2>Top intents</h2><div id="whatsappIntentsBody" class="overview-list"></div></section></div></div>
+  </div>
 
   <div class="section" id="section-whatsapp-poster">
     <div class="workspace-hero">
@@ -1346,7 +1102,7 @@
             <button class="poster-action" id="posterCopyBtn" onclick="copyPosterCaption()" disabled>Copy Caption</button>
             <button class="poster-action" id="posterPostedBtn" onclick="markPosterListing('posted')" disabled>Mark as Posted</button>
           </div>
-          <p class="poster-note">Send the downloaded PNG manually as a WhatsApp photo attachment. The listing link is included only for members who have full data access.</p>
+          <p class="poster-note">Send the downloaded PNG manually as a WhatsApp photo attachment. The caption includes the public listing link when copied.</p>
         </div>
       </section>
     </div>
@@ -1355,14 +1111,13 @@
   <!-- ── MCC workspace shell for new departments ── -->
   <div class="section" id="section-workspace">
     <div class="workspace-hero">
-      <div class="workspace-eyebrow">Metups Control Center</div>
-      <h1 id="workspaceTitle">Company Operations</h1>
+      <div class="workspace-eyebrow">Operations records</div>
+      <h1 id="workspaceTitle">Department records</h1>
       <p id="workspaceDescription"></p>
     </div>
-    <div class="module-grid" id="workspaceModules"></div>
     <div class="table-card" id="workItemsPanel" style="margin-top:20px;display:none">
       <div class="table-header"><h3 id="workItemsHeading">Department Records</h3><div style="display:flex;gap:10px;align-items:center"><input class="search-input" type="search" id="workItemSearch" placeholder="Search records…" oninput="debounceWorkItemSearch()"><select class="filter-select" id="workItemModuleFilter" onchange="loadWorkItems()"><option value="">All modules</option></select><select class="filter-select" id="workItemStatus" onchange="loadWorkItems()"><option value="">All statuses</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="complete">Complete</option><option value="archived">Archived</option></select><button class="refresh-btn" onclick="exportWorkItemsCsv()">↓ CSV</button><button class="refresh-btn" id="newWorkItemBtn" onclick="openWorkItemModal()" style="color:var(--teal)">+ New record</button></div></div>
-      <table><thead><tr><th>Record</th><th>Module</th><th>Status</th><th>Priority</th><th>Updated</th><th>Actions</th></tr></thead><tbody id="workItemsBody"></tbody></table>
+      <table><thead><tr><th>Record</th><th>Module</th><th>Status</th><th>Priority</th><th>Updated</th><th>Actions</th></tr></thead><tbody id="workItemsBody"><tr><td colspan="6" class="empty-state">Loading department records…</td></tr></tbody></table>
       <div class="pagination"><span class="page-info" id="workItemPageInfo">—</span><button class="page-btn" id="workItemPrev" onclick="workItemPage(-1)">← Prev</button><button class="page-btn" id="workItemNext" onclick="workItemPage(1)">Next →</button></div>
     </div>
     <div class="table-card" id="decisionJournal" style="margin-top:20px;display:none">
@@ -1370,15 +1125,12 @@
       <table><thead><tr><th>Decision</th><th>Problem</th><th>Date</th><th>Expected outcome</th><th>Actions</th></tr></thead><tbody id="decisionsBody"></tbody></table>
       <div class="pagination"><span class="page-info" id="decisionPageInfo">—</span><button class="page-btn" id="decisionPrev" onclick="decisionPage(-1)">← Prev</button><button class="page-btn" id="decisionNext" onclick="decisionPage(1)">Next →</button></div>
     </div>
-    <div class="table-card" style="margin-top:20px">
-      <div class="table-header"><h3>Module rollout</h3><span style="font-size:.72rem;color:var(--text-muted)">MCC foundation schema required</span></div>
-      <div style="padding:18px 20px;color:var(--text-muted);line-height:1.55">This department is ready for its dedicated Supabase module. Existing marketplace administration remains available in the navigation while MCC records, permissions, attachments, and audit workflows are introduced incrementally.</div>
-    </div>
   </div>
 
 
   <!-- ── Users section ── -->
   <div class="section" id="section-users">
+    <div class="admin-page-head"><div><div class="workspace-eyebrow">Accounts</div><h1>People</h1><p>Review account activity and manage access.</p></div></div>
     <div class="table-card">
       <div class="table-header">
         <h3>All Users</h3>
@@ -1392,7 +1144,7 @@
             <th>Listings</th><th>Sales</th><th>Status</th><th>Actions</th>
           </tr>
         </thead>
-        <tbody id="usersBody"></tbody>
+        <tbody id="usersBody"><tr><td colspan="7" class="empty-state">Loading users…</td></tr></tbody>
       </table>
       <div class="pagination">
         <span class="page-info" id="userPageInfo">—</span>
@@ -1405,6 +1157,7 @@
 
   <!-- ── Listings section ── -->
   <div class="section" id="section-listings">
+    <div class="admin-page-head"><div><div class="workspace-eyebrow">Marketplace</div><h1>Listings</h1><p>Search inventory and review listing status.</p></div></div>
     <div class="table-card">
       <div class="table-header">
         <h3>All Listings</h3>
@@ -1424,7 +1177,7 @@
             <th>City</th><th>Status</th><th>Views</th><th>Listed</th><th>Actions</th>
           </tr>
         </thead>
-        <tbody id="listingsBody"></tbody>
+        <tbody id="listingsBody"><tr><td colspan="8" class="empty-state">Loading listings…</td></tr></tbody>
       </table>
       <div class="pagination">
         <span class="page-info" id="listingPageInfo">—</span>
@@ -1437,6 +1190,7 @@
 
   <!-- ── Moderation section ── -->
   <div class="section" id="section-moderation">
+    <div class="admin-page-head"><div><div class="workspace-eyebrow">Marketplace</div><h1>Trust &amp; safety</h1><p>Review reported listings and resolve flags.</p></div></div>
     <div class="table-card">
       <div class="table-header">
         <h3>Flagged Content</h3>
@@ -1450,7 +1204,7 @@
         <thead>
           <tr><th>Product</th><th>Reason</th><th>Price</th><th>Flagged</th><th>Actions</th></tr>
         </thead>
-        <tbody id="flagsBody"></tbody>
+        <tbody id="flagsBody"><tr><td colspan="5" class="empty-state">Loading reports…</td></tr></tbody>
       </table>
       <div class="pagination">
         <span class="page-info" id="flagPageInfo">—</span>
@@ -1462,12 +1216,7 @@
 
   <!-- ── Supporters section ── -->
   <div class="section" id="section-supporters">
-
-    <div class="table-card" style="margin-bottom:20px">
-      <div class="table-header"><h3>Release Controls</h3><button class="refresh-btn" onclick="loadFeatureFlags()">Refresh</button></div>
-      <div id="featureFlagsList" style="padding:16px;color:var(--text-muted)">Loading release controls…</div>
-    </div>
-
+    <div class="admin-page-head"><div><div class="workspace-eyebrow">Payments</div><h1>Payments &amp; supporters</h1><p>Review supporter contributions and payment records.</p></div></div>
     <!-- Summary cards -->
     <div class="kpi-grid" id="supporterKpis" style="margin-bottom:20px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))"></div>
 
@@ -1490,7 +1239,7 @@
             <th>Date</th><th>Actions</th>
           </tr>
         </thead>
-        <tbody id="supportersBody"></tbody>
+        <tbody id="supportersBody"><tr><td colspan="8" class="empty-state">Loading supporter payments…</td></tr></tbody>
       </table>
       <div class="pagination">
         <span class="page-info" id="supportPageInfo">—</span>
@@ -1505,8 +1254,14 @@
     </div>
   </div>
 
+  <div class="section" id="section-feature-flags">
+    <div class="admin-page-head"><div><div class="workspace-eyebrow">System</div><h1>Release controls</h1><p>Feature availability switches used by Metups services.</p></div><button class="refresh-btn" onclick="loadFeatureFlags()">↻ Refresh</button></div>
+    <div class="table-card"><div id="featureFlagsList" style="padding:18px;color:var(--text-muted)">Loading release controls…</div></div>
+  </div>
+
   <!-- ── Admins section ── -->
   <div class="section" id="section-admins">
+    <div class="admin-page-head"><div><div class="workspace-eyebrow">System</div><h1>Admin accounts</h1><p>Manage administrator access and department permissions.</p></div></div>
     <div class="table-card">
       <div class="table-header">
         <h3>Admin Accounts</h3>
@@ -1521,13 +1276,14 @@
             <th>Status</th><th>Last Login</th><th>Created</th><th>Actions</th>
           </tr>
         </thead>
-        <tbody id="adminsBody"></tbody>
+        <tbody id="adminsBody"><tr><td colspan="7" class="empty-state">Loading admin accounts…</td></tr></tbody>
       </table>
     </div>
   </div>
 
   <!-- ── Audit Log section ── -->
   <div class="section" id="section-audit">
+    <div class="admin-page-head"><div><div class="workspace-eyebrow">System</div><h1>Audit log</h1><p>Recent administrator actions and system events.</p></div></div>
     <div class="table-card">
       <div class="table-header">
         <h3>Audit Log</h3>
@@ -1537,7 +1293,7 @@
         <thead>
           <tr><th>Admin</th><th>Action</th><th>Target</th><th>Details</th><th>IP</th><th>Time</th></tr>
         </thead>
-        <tbody id="auditBody"></tbody>
+        <tbody id="auditBody"><tr><td colspan="6" class="empty-state">Loading audit entries…</td></tr></tbody>
       </table>
       <div class="pagination">
         <span class="page-info" id="auditPageInfo">—</span>
@@ -1834,6 +1590,14 @@ function applyRoleVisibility() {
     const minRole = parseInt(el.getAttribute('data-min-role'));
     if (adminInfo.role > minRole) el.style.display = 'none';
   });
+  updateNavGroups();
+}
+
+function updateNavGroups() {
+  document.querySelectorAll('.nav-group').forEach(group => {
+    const items = [...group.querySelectorAll('.nav-item')];
+    group.hidden = items.length > 0 && items.every(item => item.style.display === 'none');
+  });
 }
 
 async function loadMccPermissions() {
@@ -1844,6 +1608,7 @@ async function loadMccPermissions() {
     const allowed = mccCan(item.dataset.department, 'read');
     if (!allowed) item.style.display = 'none';
   });
+  updateNavGroups();
   if (!mccCan('executive', 'read')) {
     const firstAllowed = document.querySelector('[data-department]:not([style*="display: none"])');
     if (firstAllowed) firstAllowed.click();
@@ -1882,12 +1647,16 @@ function navigate(section) {
   currentSection = section;
 
   const titles = {
-    analytics:  'Executive Dashboard',
-    users:      'People & Accounts',
-    listings:   'Marketplace Operations',
-    moderation: 'Customer Trust & Safety',
-    admins:     'Admin Accounts',
-    audit:      'Audit Log',
+    analytics:  'Executive overview',
+    whatsapp:   'WhatsApp activity',
+    'whatsapp-poster': 'WhatsApp group poster',
+    users:      'People & accounts',
+    listings:   'Listings',
+    moderation: 'Trust & safety',
+    supporters: 'Payments & supporters',
+    admins:     'Admin accounts',
+    audit:      'Audit log',
+    'feature-flags': 'Release controls',
   };
   document.getElementById('pageTitle').textContent = titles[section] || section;
 
@@ -1899,12 +1668,12 @@ function navigate(section) {
 }
 
 const workspaces = {
-  customer_success: { title: 'Customer Success', description: 'A shared view of every customer relationship, support interaction, follow-up, and outcome.', modules: ['Customer Profiles', 'Support History', 'Complaints', 'Reviews & Notes', 'Conversations', 'Follow Ups'] },
-  growth: { title: 'Growth Department', description: 'The operating workspace for campaigns, experiments, creative, and performance learning.', modules: ['Campaign Manager', 'Content Calendar', 'WhatsApp Campaigns', 'Referral Campaigns', 'Creative Library', 'Growth Experiments'] },
-  intelligence: { title: 'Metups Intelligence System', description: 'The permanent record of marketplace learning, organized as dedicated operational modules.', modules: ['Customer Interviews', 'Competitor Intelligence', 'Marketplace Observations', 'Growth Experiments', 'Campaign Reviews', 'Feature Requests', 'Bug Reports', 'Failed Transactions'] },
-  knowledge: { title: 'Knowledge Base', description: 'The internal library for policies, playbooks, training materials, and company documentation.', modules: ['Growth Bible', 'Brand Guidelines', 'Developer Documentation', 'Company Policies', 'Operating Procedures', 'Training Material'] },
-  decisions: { title: 'Decision Journal', description: 'A searchable institutional record of important choices, their context, outcomes, and lessons.', modules: ['New Decision', 'Decision Timeline', 'Alternatives Considered', 'Expected Outcomes', 'Actual Outcomes', 'Lessons Learned'] },
-  roadmap: { title: 'Vision & Roadmap', description: 'The long-term portfolio of initiatives, priorities, dependencies, and target releases.', modules: ['Future Initiatives', 'Priority Planning', 'Dependencies', 'Release Targets', 'AI Workspace', 'Finance (Future)'] },
+  customer_success: { title: 'Customer success records', description: 'Shared work items for customer success.' },
+  growth: { title: 'Growth records', description: 'Shared work items for growth.' },
+  intelligence: { title: 'Intelligence records', description: 'Shared work items for marketplace and customer learning.' },
+  knowledge: { title: 'Knowledge records', description: 'Shared work items for internal knowledge.' },
+  decisions: { title: 'Decision journal', description: 'A searchable record of decisions, context, outcomes, and lessons.' },
+  roadmap: { title: 'Roadmap records', description: 'Shared work items for roadmap planning.' },
 };
 const workspaceDepartments = new Set(['customer_success', 'growth', 'intelligence', 'knowledge', 'roadmap']);
 
@@ -1917,7 +1686,6 @@ function navigateWorkspace(key) {
   document.querySelector(`[data-workspace="${key}"]`)?.classList.add('active');
   document.getElementById('workspaceTitle').textContent = workspace.title;
   document.getElementById('workspaceDescription').textContent = workspace.description;
-  document.getElementById('workspaceModules').innerHTML = workspace.modules.map(module => `<article class="module-card"><h3>${esc(module)}</h3><p>Dedicated MCC module — records, search, filters, tags, attachments, and audit history.</p></article>`).join('');
   const journal = document.getElementById('decisionJournal');
   journal.style.display = key === 'decisions' ? 'block' : 'none';
   const workItems = document.getElementById('workItemsPanel');
@@ -1926,7 +1694,7 @@ function navigateWorkspace(key) {
   if (workspaceDepartments.has(key)) {
     workItemsCurrentPage = 0;
     document.getElementById('workItemsHeading').textContent = `${workspace.title} Records`;
-    document.getElementById('workItemModuleFilter').innerHTML = `<option value="">All modules</option>${workspace.modules.map(module => `<option value="${esc(module)}">${esc(module)}</option>`).join('')}`;
+    document.getElementById('workItemModuleFilter').innerHTML = '<option value="">All modules</option>';
     document.getElementById('newWorkItemBtn').style.display = mccCan(key, 'create') ? '' : 'none';
     loadWorkItems();
   }
@@ -1953,7 +1721,7 @@ async function loadMccSearch(query) {
     if (!data?.ok) throw new Error(data?.error || 'Search unavailable');
     document.getElementById('searchResultHint').textContent = `${data.rows.length} MCC result${data.rows.length === 1 ? '' : 's'} for “${query}”`;
     results.innerHTML = data.rows.length ? data.rows.map(r => `<button class="module-card" style="display:block;width:100%;text-align:left;margin-bottom:8px;cursor:pointer" onclick="openSearchResult('${esc(r.department)}','${esc(r.kind)}')"><h3>${esc(r.title)}</h3><p>${esc(r.module)} · ${esc(r.summary)}</p></button>`).join('') : '<div style="color:var(--text-muted);padding:12px 0">No matching MCC records.</div>';
-  } catch (err) { results.innerHTML = `<div style="color:#FF8A8A;padding:12px 0">${esc(err.message)}</div>`; }
+  } catch (err) { results.innerHTML = `<div style="color:var(--error);padding:12px 0">${esc(err.message)}</div>`; }
 }
 function openSearchResult(department, kind) {
   closeModal('searchModal');
@@ -1996,7 +1764,7 @@ async function loadWorkItems() {
     document.getElementById('workItemPageInfo').textContent = total ? `${workItemsCurrentPage * PAGE_SIZE + 1}–${Math.min((workItemsCurrentPage + 1) * PAGE_SIZE, total)} of ${total}` : '0 records';
     document.getElementById('workItemPrev').disabled = workItemsCurrentPage === 0;
     document.getElementById('workItemNext').disabled = (workItemsCurrentPage + 1) * PAGE_SIZE >= total;
-  } catch (err) { body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#FF8A8A;padding:26px">${esc(err.message)}</td></tr>`; }
+  } catch (err) { body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--error);padding:26px">${esc(err.message)}</td></tr>`; }
 }
 function openWorkItemModal(index) {
   const r = typeof index === 'number' ? workItemsCache[index] : null;
@@ -2004,8 +1772,10 @@ function openWorkItemModal(index) {
   document.getElementById('workItemModalTitle').textContent = r ? 'Edit MCC Record' : `New ${workspace.title} Record`;
   document.getElementById('workItemModalDescription').textContent = 'Records are searchable and retained in the MCC operating history.';
   document.getElementById('workItemId').value = r?.id || '';
-  document.getElementById('workItemModule').innerHTML = workspace.modules.map(module => `<option value="${esc(module)}">${esc(module)}</option>`).join('');
-  document.getElementById('workItemModule').value = r?.module || workspace.modules[0];
+  const knownModules = [...new Set([...workItemsCache.map(item => item.module).filter(Boolean), r?.module].filter(Boolean))];
+  if (!knownModules.length) knownModules.push('General');
+  document.getElementById('workItemModule').innerHTML = knownModules.map(module => `<option value="${esc(module)}">${esc(module)}</option>`).join('');
+  document.getElementById('workItemModule').value = r?.module || knownModules[0];
   document.getElementById('workItemTitle').value = r?.title || '';
   document.getElementById('workItemRecordStatus').value = r?.status || 'open';
   document.getElementById('workItemPriority').value = r?.priority || 'normal';
@@ -2077,7 +1847,7 @@ async function loadDecisions() {
     document.getElementById('decisionPageInfo').textContent = total ? `${decisionsCurrentPage * PAGE_SIZE + 1}–${Math.min((decisionsCurrentPage + 1) * PAGE_SIZE, total)} of ${total}` : '0 decisions';
     document.getElementById('decisionPrev').disabled = decisionsCurrentPage === 0;
     document.getElementById('decisionNext').disabled = (decisionsCurrentPage + 1) * PAGE_SIZE >= total;
-  } catch (err) { body.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#FF8A8A;padding:26px">${esc(err.message)}</td></tr>`; }
+  } catch (err) { body.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--error);padding:26px">${esc(err.message)}</td></tr>`; }
 }
 function openDecisionModal(index) {
   const d = typeof index === 'number' ? decisionsCache[index] : null;
@@ -2113,8 +1883,10 @@ function refreshCurrentSection() {
     users:      loadUsers,
     listings:   loadListings,
     'whatsapp-poster': () => loadPosterQueue(true),
+    whatsapp: loadWhatsappStats,
     moderation: loadFlags,
-    supporters: async () => { await Promise.all([loadSupporters(), loadFeatureFlags(), loadOtherPayments()]); },
+    supporters: async () => { await Promise.all([loadSupporters(), loadOtherPayments()]); },
+    'feature-flags': loadFeatureFlags,
     admins:     loadAdmins,
     audit:      loadAudit,
     workspace:  async () => {
@@ -2129,7 +1901,10 @@ function refreshCurrentSection() {
 
 async function getPosterContactBuilder() {
   if (!posterContactBuilder) {
-    posterContactBuilder = import('/assets/js/whatsapp-contact.mjs').then(module => module.buildWhatsAppListingContact);
+    posterContactBuilder = import('/assets/js/whatsapp-contact.mjs').then(module => ({
+      contact: module.buildWhatsAppListingContact,
+      listingUrl: module.buildMetupsListingUrl,
+    }));
   }
   return posterContactBuilder;
 }
@@ -2241,16 +2016,17 @@ async function renderPosterCanvas() {
   if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, 930, 970, 80, 80);
 }
 
-function posterCaption(item, contactLink) {
-  return `📦 ${item.title || 'Listing'} — ${item.condition || 'condition not specified'}\n💵 $${item.price ?? 'price not listed'} | ${item.city || item.location || 'city not specified'}\n\nMessage the seller: ${contactLink || 'seller WhatsApp unavailable'}\nFull listing: metups.com/product/${item.id}\n\nPosted via Metups 🇿🇼`;
+function posterCaption(item, contactLink, listingUrl) {
+  return `📦 ${item.title || 'Listing'} — ${item.condition || 'condition not specified'}\n💵 $${item.price ?? 'price not listed'} | ${item.city || item.location || 'city not specified'}\n\nMessage the seller: ${contactLink || 'seller WhatsApp unavailable'}\nFull listing: ${listingUrl}\n\nPosted via Metups 🇿🇼`;
 }
 
 async function copyPosterCaption() {
   if (!posterSelected) return;
-  const buildContact = await getPosterContactBuilder();
+  const builders = await getPosterContactBuilder();
   const item = posterSelected;
-  const contactLink = buildContact(item.seller_phone, item, `https://metups.com/product/${item.id}`);
-  try { await navigator.clipboard.writeText(posterCaption(item, contactLink)); showToast('Caption copied'); }
+  const listingUrl = builders.listingUrl(item, window.location.origin);
+  const contactLink = builders.contact(item.seller_phone, item, listingUrl);
+  try { await navigator.clipboard.writeText(posterCaption(item, contactLink, listingUrl)); showToast('Caption copied'); }
   catch { showToast('Clipboard access is unavailable in this browser', 'error'); }
 }
 
@@ -2292,7 +2068,7 @@ function toggleSidebar() {
 
   let analyticsData   = null;
   let whatsappData    = null;
-  let currentDays     = 30;
+  let currentDays     = 7;
   let currentPeriod   = 'daily';
   let currentTab      = 'overview';
   let charts          = {};
@@ -2300,21 +2076,20 @@ function toggleSidebar() {
 
   // ── Tab switching ─────────────────────────────────────────────
   function switchTab(tab, btn) {
-    document.querySelectorAll('.atab-content').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.atab').forEach(b => b.classList.remove('active'));
-    document.getElementById('tab-' + tab).classList.add('active');
-    btn.classList.add('active');
+    document.querySelectorAll('#section-analytics .atab').forEach(b => {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+    });
     currentTab = tab;
-    if (tab === 'whatsapp') loadWhatsappStats();
-    else if (analyticsData) renderTab(tab, analyticsData);
+    if (analyticsData) renderTab(tab, analyticsData);
   }
 
   function setRange(days, period, btn) {
     currentDays   = days;
     currentPeriod = period;
-    document.querySelectorAll('.range-tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll(`#section-${currentSection} .range-tab`).forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    loadAnalytics();
+    if (currentSection === 'whatsapp') loadWhatsappStats(); else loadAnalytics();
   }
 
   // ── Load analytics ────────────────────────────────────────────
@@ -2322,32 +2097,86 @@ function toggleSidebar() {
     const data = await rpc('admin_get_analytics', {
       p_token:  token,
       p_days:   currentDays,
-      p_period: currentPeriod,
     });
-    if (!data.ok) { showToast(data.error, 'error'); return; }
+    if (!data?.ok) {
+      document.getElementById('analyticsStatus').textContent = data?.error || 'Could not load dashboard data. Use Refresh to try again.';
+      document.getElementById('analyticsStatus').style.display = 'grid';
+      document.getElementById('executiveContent').style.display = 'none';
+      showToast(data?.error || 'Could not load dashboard data', 'error'); return;
+    }
     analyticsData = data;
-    renderTab(currentTab, data);
+    renderExecutiveOverview(data);
     updateFlagBadge(data.kpis?.pending_flags);
-    if (currentTab === 'whatsapp') await loadWhatsappStats();
   }
 
   function renderTab(tab, data) {
-    switch (tab) {
-      case 'overview':    renderOverview(data);    break;
-      case 'growth':      renderGrowth(data);      break;
-      case 'marketplace': renderMarketplace(data); break;
-      case 'engagement':  renderEngagement(data);  break;
-      case 'geography':   renderGeography(data);   break;
-      case 'revenue':     renderRevenue(data);     break;
-      case 'whatsapp':    renderWhatsappActivity(whatsappData); break;
-    }
+    renderExecutiveOverview(data);
+  }
+
+  function renderExecutiveOverview(data) {
+    const k = data.kpis || {};
+    const titles = { overview:'Executive overview', growth:'Growth', marketplace:'Marketplace', engagement:'Engagement', geography:'Geography', revenue:'Revenue' };
+    const descriptions = { overview:'Core marketplace activity and current platform signals.', growth:'Signup and listing activity over the selected period.', marketplace:'Supply, sales, and the current category mix.', engagement:'Message activity and seller journey signals.', geography:'Where Metups accounts are based.', revenue:'Sold item value and clearly marked fee projections.' };
+    document.querySelector('#section-analytics .admin-page-head h1').textContent = titles[currentTab] || titles.overview;
+    document.querySelector('#section-analytics .admin-page-head p').textContent = descriptions[currentTab] || descriptions.overview;
+    const cardsByTab = {
+      overview: [['Total users',k.total_users],['Active listings',k.active_listings],['Items sold',k.items_sold],['Messages',k.total_messages],['Conversion',`${Number(k.conversion_rate || 0).toFixed(1)}%`],['Pending flags',k.pending_flags]],
+      growth: [['All users',k.total_users],['New users',k.new_users_period],['Previous period',k.prev_users_period],['Signups this week',k.week_signups],['New listings',k.new_listings_period],['Previous listings',k.prev_listings_period]],
+      marketplace: [['Active listings',k.active_listings],['Total listings',k.total_listings],['Items sold',k.items_sold],['Sell-through',`${Number(k.conversion_rate || 0).toFixed(1)}%`],['Pending flags',k.pending_flags]],
+      engagement: [['Total messages',k.total_messages],['Registered users',k.total_users],['Active listings',k.active_listings],['Seller conversations',data.funnel?.got_message],['Items sold',k.items_sold]],
+      geography: [['Cities with accounts',(data.by_city || []).length],['Accounts represented',(data.by_city || []).reduce((sum,row)=>sum+Number(row.count||0),0)],['Total users',k.total_users]],
+      revenue: [['Sold item value',fmtUSD(k.total_sold_value)],['Items sold',k.items_sold],['Average sold item',fmtUSD(k.items_sold ? Number(k.total_sold_value || 0)/Number(k.items_sold) : 0)],['Projected 3% fee',fmtUSD(Number(k.total_sold_value || 0)*FEE_RATE)]],
+    };
+    const cards = cardsByTab[currentTab] || cardsByTab.overview;
+    document.getElementById('kpiGrid').innerHTML = cards.map(([label,value]) => `<article class="kpi-card"><div class="kpi-label">${esc(label)}</div><div class="kpi-value">${esc(String(value ?? 0))}</div></article>`).join('');
+    const trendMetrics = { overview:['Daily events',row=>Number(row.users||0)+Number(row.listings||0)+Number(row.messages||0)], growth:['New users by day',row=>Number(row.users||0)], marketplace:['New listings by day',row=>Number(row.listings||0)], engagement:['Messages by day',row=>Number(row.messages||0)], geography:['Accounts by city',row=>Number(row.count||0)], revenue:['Revenue series',()=>0] };
+    const [trendTitle,metric] = trendMetrics[currentTab] || trendMetrics.overview;
+    document.querySelector('#section-analytics #activityTrend').parentElement.querySelector('h2').textContent = trendTitle;
+    const source = currentTab === 'geography' ? (data.by_city || []).map(row=>({day:row.city,count:row.count})) : (data.growth || []);
+    const latest = source.slice(-Math.min(source.length, 14));
+    const max = Math.max(1, ...latest.map(row => metric(row)));
+    document.getElementById('activityTrend').innerHTML = currentTab === 'revenue'
+      ? '<div class="empty-state">The analytics RPC does not return a daily revenue series.</div>'
+      : latest.length ? latest.map(row => {
+        const count = metric(row);
+        return `<div class="trend-row"><span>${esc(row.day || '')}</span><div class="trend-track"><div class="trend-fill" style="width:${Math.max(count ? 3 : 0, count / max * 100)}%"></div></div><span class="trend-count">${fmt(count)}</span></div>`;
+      }).join('') : '<div class="empty-state">No activity in this period.</div>';
+    const snapshot = currentTab === 'growth'
+      ? [['New users',fmt(k.new_users_period)],['Previous users',fmt(k.prev_users_period)],['New listings',fmt(k.new_listings_period)],['Previous listings',fmt(k.prev_listings_period)]]
+      : currentTab === 'revenue'
+        ? [['Sold item value',fmtUSD(k.total_sold_value)],['Projected fee rate','3%'],['Projected fee',fmtUSD(Number(k.total_sold_value||0)*FEE_RATE)],['Projection status','Estimate only']]
+        : [['Top city',(data.by_city||[])[0]?.city||'—'],['Accounts there',fmt((data.by_city||[])[0]?.count)],['Pending flags',fmt(k.pending_flags)],['Sold items',fmt(k.items_sold)]];
+    document.querySelector('#section-analytics #marketSnapshot').parentElement.querySelector('h2').textContent = currentTab === 'growth' ? 'Period comparison' : currentTab === 'revenue' ? 'Revenue basis' : 'Marketplace snapshot';
+    document.getElementById('marketSnapshot').innerHTML = snapshot.map(([label,value]) => `<div class="overview-list-row"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
+    const categories = data.by_category || [];
+    const cityRows = data.by_city || [];
+    const useCities = currentTab === 'geography';
+    const breakdown = useCities ? cityRows : categories;
+    document.querySelector('#section-analytics #categorySnapshot').parentElement.querySelector('h2').textContent = useCities ? 'Accounts by city' : 'Listings by category';
+    document.getElementById('categorySnapshot').innerHTML = breakdown.length ? breakdown.slice(0,10).map(row => `<div class="overview-list-row"><span>${esc(useCities ? row.city || 'Unknown' : row.category || 'Other')}</span><strong>${fmt(row.count)}</strong></div>`).join('') : '<div class="empty-state">No breakdown data yet.</div>';
+    const funnel = data.funnel || {};
+    const funnelRows = currentTab === 'revenue'
+      ? [['Items sold',funnel.sold],['Sold item value',fmtUSD(k.total_sold_value)],['Projected fee',fmtUSD(Number(k.total_sold_value||0)*FEE_RATE)]]
+      : [['Signed up',funnel.signed_up],['Created a listing',funnel.listed],['Received a message',funnel.got_message],['Sold an item',funnel.sold]];
+    document.querySelector('#section-analytics #funnelSnapshot').parentElement.querySelector('h2').textContent = currentTab === 'revenue' ? 'Fee estimate' : 'Seller funnel';
+    document.getElementById('funnelSnapshot').innerHTML = funnelRows.map(([label,value]) => `<div class="overview-list-row"><span>${esc(label)}</span><strong>${typeof value === 'number' ? fmt(value) : esc(String(value ?? '—'))}</strong></div>`).join('');
+    const listingTable = document.getElementById('topListingsBody').closest('.table-card');
+    listingTable.style.display = currentTab === 'overview' ? '' : 'none';
+    if (currentTab === 'overview') renderTopListings(data.top_listings || []);
+    document.getElementById('analyticsStatus').style.display = 'none';
+    document.getElementById('executiveContent').style.display = 'block';
   }
 
   async function loadWhatsappStats() {
     const data = await rpc('admin_get_whatsapp_stats', { p_token: token, p_days: currentDays });
-    if (!data?.ok) { showToast(data?.error || 'Could not load WhatsApp activity', 'error'); return; }
+    if (!data?.ok) {
+      document.getElementById('whatsappStatus').textContent = data?.error || 'Could not load WhatsApp activity. Use Refresh to try again.';
+      document.getElementById('whatsappStatus').style.display = 'grid';
+      document.getElementById('whatsappContent').style.display = 'none';
+      showToast(data?.error || 'Could not load WhatsApp activity', 'error'); return;
+    }
     whatsappData = data;
-    if (currentTab === 'whatsapp') renderWhatsappActivity(data);
+    renderWhatsappActivity(data);
   }
 
   // ── Helper: destroy chart safely ─────────────────────────────
@@ -2916,34 +2745,18 @@ function toggleSidebar() {
     ).join('');
 
     const daily = data.daily || [];
-    destroyChart('whatsappActivity');
-    charts.whatsappActivity = new Chart(document.getElementById('whatsappActivityChart'), {
-      type: 'line',
-      data: {
-        labels: daily.map(row => row.day),
-        datasets: [
-          { label: 'Messages', data: daily.map(row => row.messages_received || 0), borderColor: '#4DD9C0', backgroundColor: 'rgba(77,217,192,.12)', fill: true, tension: .3 },
-          { label: 'Searches', data: daily.map(row => row.searches || 0), borderColor: '#4A7AFF', backgroundColor: 'transparent', tension: .3 },
-          { label: 'Selections', data: daily.map(row => row.product_selections || 0), borderColor: '#FFB347', backgroundColor: 'transparent', tension: .3 },
-        ],
-      },
-      options: chartOpts(),
-    });
-
-    destroyChart('whatsappConfidence');
-    charts.whatsappConfidence = new Chart(document.getElementById('whatsappConfidenceChart'), {
-      type: 'line',
-      data: {
-        labels: daily.map(row => row.day),
-        datasets: [{ label: 'Average confidence', data: daily.map(row => row.avg_confidence || 0), borderColor: '#B47AFF', backgroundColor: 'rgba(180,122,255,.12)', fill: true, tension: .3 }],
-      },
-      options: chartOpts({ y: { min: 0, max: 1, ticks: { color:'#6B84A0', font:{ size:10 } }, grid: { color:'rgba(255,255,255,.03)' } } }),
-    });
-
+    const dailySlice = daily.slice(-Math.min(daily.length, 14));
+    const max = Math.max(1, ...dailySlice.map(row => Number(row.messages_received || 0) + Number(row.searches || 0) + Number(row.product_selections || 0)));
+    document.getElementById('whatsappTrend').innerHTML = dailySlice.length ? dailySlice.map(row => {
+      const count = Number(row.messages_received || 0) + Number(row.searches || 0) + Number(row.product_selections || 0);
+      return `<div class="trend-row"><span>${esc(row.day || '')}</span><div class="trend-track"><div class="trend-fill" style="width:${Math.max(count ? 3 : 0, count / max * 100)}%"></div></div><span class="trend-count">${fmt(count)}</span></div>`;
+    }).join('') : '<div class="empty-state">No WhatsApp activity in this period.</div>';
     const intents = data.top_intents || [];
     document.getElementById('whatsappIntentsBody').innerHTML = intents.length
-      ? intents.map(item => '<tr><td>' + esc(item.intent || 'unknown') + '</td><td>' + esc(String(item.count || 0)) + '</td><td>' + esc(Number(item.avg_confidence || 0).toFixed(3)) + '</td></tr>').join('')
-      : '<tr><td colspan="3" class="empty-state">No WhatsApp classifications in this period</td></tr>';
+      ? intents.map(item => `<div class="overview-list-row"><span>${esc(item.intent || 'unknown')} · ${Number(item.avg_confidence || 0).toFixed(3)} avg</span><strong>${fmt(item.count)}</strong></div>`).join('')
+      : '<div class="empty-state">No classifications in this period.</div>';
+    document.getElementById('whatsappStatus').style.display = 'none';
+    document.getElementById('whatsappContent').style.display = 'block';
   }
 
   function renderRevenue(data) {
@@ -3107,8 +2920,8 @@ function toggleSidebar() {
     if (!analyticsData) return;
     const growth = analyticsData.growth || [];
     const rows   = [
-      ['Period','New Users','New Listings','Messages','Sales','GMV'],
-      ...growth.map(d => [d.period, d.users, d.listings, d.messages, d.sales, d.gmv]),
+      ['Day','New Users','New Listings','Messages'],
+      ...growth.map(d => [d.day || d.period, d.users, d.listings, d.messages]),
     ];
     const csv  = rows.map(r => r.join(',')).join('\n');
     const blob = new Blob([csv], { type:'text/csv' });
@@ -3124,24 +2937,24 @@ function toggleSidebar() {
   async function exportPDF() {
     if (!analyticsData) return;
     const k  = analyticsData.kpis;
-    const sd = analyticsData.supply_demand || [];
-    const cp = analyticsData.city_performance || [];
+    const sd = analyticsData.by_category || [];
+    const cp = analyticsData.by_city || [];
 
     const css = 'body{font-family:-apple-system,sans-serif;color:#111;padding:40px;max-width:900px;margin:0 auto}h1{font-size:1.6rem;margin-bottom:4px}.sub{color:#666;font-size:.85rem;margin-bottom:32px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px}.kpi{background:#f8f9fa;border-radius:10px;padding:16px}.kl{font-size:.65rem;text-transform:uppercase;color:#888;margin-bottom:6px}.kv{font-size:1.4rem;font-weight:800}h2{font-size:1rem;margin:28px 0 12px;border-bottom:2px solid #eee;padding-bottom:8px}table{width:100%;border-collapse:collapse;font-size:.82rem}th{text-align:left;padding:8px 10px;background:#f0f0f0;font-size:.68rem;text-transform:uppercase}td{padding:8px 10px;border-bottom:1px solid #eee}.foot{margin-top:40px;font-size:.72rem;color:#888;text-align:center}';
 
     const kpiCards = [
       ['Total Users',fmt(k.total_users)],['Active Listings',fmt(k.active_listings)],
-      ['Items Sold',fmt(k.items_sold)],['Total GMV',fmtUSD(k.total_gmv)],
-      ['Conversion Rate',k.conversion_rate+'%'],['Projected Fees (3%)',fmtUSD(k.projected_fee_revenue)],
-      ['Avg Transaction',fmtUSD(k.avg_transaction_value)],['Total Messages',fmt(k.total_messages)],
+      ['Items Sold',fmt(k.items_sold)],['Sold Item Value',fmtUSD(k.total_sold_value)],
+      ['Conversion Rate',Number(k.conversion_rate||0).toFixed(1)+'%'],['Projected Fee Estimate (3%)',fmtUSD(Number(k.total_sold_value||0)*FEE_RATE)],
+      ['Total Messages',fmt(k.total_messages)],['Pending Flags',fmt(k.pending_flags)],
     ].map(function(x){return '<div class="kpi"><div class="kl">'+x[0]+'</div><div class="kv">'+x[1]+'</div></div>';}).join('');
 
     const sdRows = sd.map(function(c){
-      return '<tr><td>'+c.category+'</td><td>'+c.total_listings+'</td><td>'+c.sold_count+'</td><td>'+c.sell_through_rate+'%</td><td>'+fmtUSD(c.category_gmv)+'</td><td>'+fmtUSD(c.category_gmv*FEE_RATE)+'</td></tr>';
+      return '<tr><td>'+esc(c.category)+'</td><td>'+fmt(c.count)+'</td></tr>';
     }).join('');
 
     const cityRows = cp.slice(0,10).map(function(c){
-      return '<tr><td>'+c.city+'</td><td>'+c.total_listings+'</td><td>'+c.unique_sellers+'</td><td>'+c.sold_count+'</td><td>'+fmtUSD(c.city_gmv)+'</td><td>'+c.sell_through_rate+'%</td></tr>';
+      return '<tr><td>'+esc(c.city)+'</td><td>'+fmt(c.count)+'</td></tr>';
     }).join('');
 
     const doc = [
@@ -3152,10 +2965,10 @@ function toggleSidebar() {
       '<h1>Metups Analytics Report</h1>',
       '<div class="sub">Generated '+new Date().toLocaleString()+' · '+currentDays+'-day period</div>',
       '<div class="grid">'+kpiCards+'</div>',
-      '<h2>Supply vs Demand by Category</h2>',
-      '<table><thead><tr><th>Category</th><th>Listings</th><th>Sold</th><th>Sell-Through</th><th>GMV</th><th>Proj. Fee</th></tr></thead><tbody>'+sdRows+'</tbody></table>',
-      '<h2>Top Cities</h2>',
-      '<table><thead><tr><th>City</th><th>Listings</th><th>Sellers</th><th>Sold</th><th>GMV</th><th>Sell-Through</th></tr></thead><tbody>'+cityRows+'</tbody></table>',
+      '<h2>Listings by category</h2>',
+      '<table><thead><tr><th>Category</th><th>Listings</th></tr></thead><tbody>'+sdRows+'</tbody></table>',
+      '<h2>Accounts by city</h2>',
+      '<table><thead><tr><th>City</th><th>Accounts</th></tr></thead><tbody>'+cityRows+'</tbody></table>',
       '<div class="foot">Metups Internal Analytics · Confidential · metups.com</div>',
       '<'+'/'+'body><'+'/'+'html>',
     ].join('');
@@ -3199,7 +3012,7 @@ function usersPage(dir) {
 async function loadUsers() {
   const search = document.getElementById('userSearch')?.value || '';
   const data = await rpc('admin_get_users', { p_token: token, p_search: search, p_page: usersCurrentPage, p_limit: PAGE_SIZE });
-  if (!data.ok) { showToast(data.error, 'error'); return; }
+  if (!data.ok) { document.getElementById('usersBody').innerHTML = `<tr><td colspan="7" class="empty-state">${esc(data.error || 'Could not load users.')}</td></tr>`; showToast(data.error, 'error'); return; }
   usersTotalRows = parseInt(data.total) || 0;
   const pages = Math.ceil(usersTotalRows / PAGE_SIZE);
   document.getElementById('userPageInfo').textContent = `Page ${usersCurrentPage + 1} of ${pages || 1} — ${fmt(usersTotalRows)} users`;
@@ -3254,7 +3067,7 @@ async function loadListings() {
   const search = document.getElementById('listingSearch')?.value || '';
   const status = document.getElementById('listingStatus')?.value || 'all';
   const data = await rpc('admin_get_listings', { p_token: token, p_search: search, p_status: status, p_page: listingsCurrentPage, p_limit: PAGE_SIZE });
-  if (!data.ok) { showToast(data.error, 'error'); return; }
+  if (!data.ok) { document.getElementById('listingsBody').innerHTML = `<tr><td colspan="8" class="empty-state">${esc(data.error || 'Could not load listings.')}</td></tr>`; showToast(data.error, 'error'); return; }
   listingsTotalRows = parseInt(data.total) || 0;
   const pages = Math.ceil(listingsTotalRows / PAGE_SIZE);
   document.getElementById('listingPageInfo').textContent = `Page ${listingsCurrentPage + 1} of ${pages || 1} — ${fmt(listingsTotalRows)} listings`;
@@ -3295,7 +3108,7 @@ function flagsPage(dir) { flagsCurrentPage = Math.max(0, flagsCurrentPage + dir)
 async function loadFlags() {
   const status = document.getElementById('flagStatus')?.value || 'pending';
   const data = await rpc('admin_get_flags', { p_token: token, p_status: status, p_page: flagsCurrentPage });
-  if (!data.ok) { showToast(data.error, 'error'); return; }
+  if (!data.ok) { document.getElementById('flagsBody').innerHTML = `<tr><td colspan="5" class="empty-state">${esc(data.error || 'Could not load reports.')}</td></tr>`; showToast(data.error, 'error'); return; }
   const total = parseInt(data.total) || 0;
   const pages = Math.ceil(total / 25);
   document.getElementById('flagPageInfo').textContent = `Page ${flagsCurrentPage + 1} of ${pages || 1} — ${fmt(total)} flags`;
@@ -3325,7 +3138,7 @@ async function resolveFlag(flagId, resolution) {
 // ── Admins ────────────────────────────────────────────────────────
 async function loadAdmins() {
   const data = await rpc('admin_manage_admins', { p_token: token, p_action: 'list', p_target: {} });
-  if (!data.ok) { showToast(data.error, 'error'); return; }
+  if (!data.ok) { document.getElementById('adminsBody').innerHTML = `<tr><td colspan="7" class="empty-state">${esc(data.error || 'Could not load admin accounts.')}</td></tr>`; showToast(data.error, 'error'); return; }
   if (!data.admins || !data.admins.length) {
     document.getElementById('adminsBody').innerHTML = '<tr><td colspan="7" class="empty-state">No admins found</td></tr>';
     return;
@@ -3380,7 +3193,7 @@ async function openPermissionsModal(adminId) {
   document.getElementById('permissionGrid').innerHTML = '<div style="color:var(--text-muted)">Loading access…</div>';
   document.getElementById('permissionsModal').classList.add('show');
   const result = await rpc('mcc_get_admin_permissions', { p_token: token, p_admin_id: adminId });
-  if (!result?.ok) { document.getElementById('permissionGrid').innerHTML = `<div style="color:#FF8A8A">${esc(result?.error || 'Could not load access')}</div>`; return; }
+  if (!result?.ok) { document.getElementById('permissionGrid').innerHTML = `<div style="color:var(--error)">${esc(result?.error || 'Could not load access')}</div>`; return; }
   const grants = result.permissions || [];
   document.getElementById('permissionGrid').innerHTML = `<table><thead><tr><th>Department</th><th>View</th><th>Create</th><th>Edit</th><th>Delete</th></tr></thead><tbody>${mccPermissionDepartments.map(([key, label]) => {
     const grant = grants.find(item => item.department === key) || {};
@@ -3407,7 +3220,7 @@ async function saveAdminPermissions() {
 function auditPage(dir) { auditCurrentPage = Math.max(0, auditCurrentPage + dir); loadAudit(); }
 async function loadAudit() {
   const data = await rpc('admin_get_audit', { p_token: token, p_page: auditCurrentPage });
-  if (!data.ok) { showToast(data.error, 'error'); return; }
+  if (!data.ok) { document.getElementById('auditBody').innerHTML = `<tr><td colspan="6" class="empty-state">${esc(data.error || 'Could not load audit entries.')}</td></tr>`; showToast(data.error, 'error'); return; }
   const total = parseInt(data.total) || 0;
   const pages = Math.ceil(total / 50);
   document.getElementById('auditPageInfo').textContent = `Page ${auditCurrentPage + 1} of ${pages || 1} — ${fmt(total)} entries`;
@@ -3446,7 +3259,7 @@ async function loadSupporters() {
     p_status: status,
     p_page:   supportCurrentPage,
   });
-  if (!data.ok) { showToast(data.error, 'error'); return; }
+  if (!data.ok) { document.getElementById('supportersBody').innerHTML = `<tr><td colspan="8" class="empty-state">${esc(data.error || 'Could not load payments.')}</td></tr>`; showToast(data.error, 'error'); return; }
 
   // Summary KPIs
   const s = data.summary || {};
@@ -3509,6 +3322,7 @@ async function loadFeatureFlags() {
   if (!host) return;
   const data = await rpc('admin_get_feature_flags', { p_token: token });
   if (!data?.ok) { host.textContent = data?.error || 'Could not load release controls'; return; }
+  if (!(data.flags || []).length) { host.innerHTML = '<div class="empty-state">No feature flags are configured.</div>'; return; }
   host.innerHTML = (data.flags || []).map(function(flag) {
     return '<label style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 2px;border-bottom:1px solid var(--border)">' +
       '<span><strong style="display:block;color:var(--white)">' + esc(flag.key) + '</strong><small>' + esc(flag.description || '') + '</small></span>' +

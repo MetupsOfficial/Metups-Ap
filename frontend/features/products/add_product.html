@@ -662,16 +662,28 @@
     let bitmap = null;
     try {
       if ('createImageBitmap' in window) {
-        bitmap = await createImageBitmap(file);
-        source = bitmap;
-      } else {
+        try {
+          bitmap = await createImageBitmap(file);
+          source = bitmap;
+        } catch (_) {
+          // Some browsers reject createImageBitmap for formats they can still
+          // render through an HTMLImageElement, so try the browser image path.
+        }
+      }
+      if (!source) {
         objectUrl = URL.createObjectURL(file);
-        source = await new Promise((resolve, reject) => {
+        try {
+          source = await new Promise((resolve, reject) => {
           const img = new Image();
-          img.onload = () => resolve(img);
-          img.onerror = () => reject(new Error(`${file.name} could not be opened. Please use a JPG or PNG photo.`));
+          img.onload = () => img.naturalWidth && img.naturalHeight
+            ? resolve(img)
+            : reject(new Error('Image has no readable dimensions'));
+          img.onerror = () => reject(new Error('Browser could not decode the image'));
           img.src = objectUrl;
-        });
+          });
+        } catch (_) {
+          throw new Error(`We couldn't read “${file.name}”. The photo may be damaged or in an unsupported format such as HEIC. Open it and save/export it as JPG or PNG, then choose it again.`);
+        }
       }
 
       const scale = Math.min(1, 1800 / Math.max(source.width, source.height));
@@ -697,9 +709,8 @@
 
   async function uploadImages(productId) {
     for (let i = 0; i < selectedFiles.length; i++) {
-      document.getElementById('uploadStatus').textContent = `Preparing image ${i+1} of ${selectedFiles.length}…`;
-      const file = await normalizeListingImage(selectedFiles[i]);
-      selectedFiles[i] = file;
+      document.getElementById('uploadStatus').textContent = `Uploading photo ${i+1} of ${selectedFiles.length}…`;
+      const file = selectedFiles[i];
       const filePath = `users/${currentUser.id}/${productId}/${Date.now()}_${file.name}`;
 
       document.getElementById('uploadStatus').textContent = `Uploading image ${i+1} of ${selectedFiles.length}…`;
@@ -898,6 +909,22 @@
         showListingLimitDialog(Number(count || 0), allowed);
         return;
       }
+    }
+
+    // Decode and convert photos before creating a listing or starting checkout.
+    // A broken/unsupported photo should not leave behind a listing with no images.
+    try {
+      const preparedFiles = [];
+      for (let i = 0; i < selectedFiles.length; i++) {
+        document.getElementById('uploadStatus').textContent = `Checking photo ${i + 1} of ${selectedFiles.length}…`;
+        preparedFiles.push(await normalizeListingImage(selectedFiles[i]));
+      }
+      selectedFiles = preparedFiles;
+      renderPreviews();
+    } catch (imageError) {
+      document.getElementById('uploadStatus').textContent = 'Photo could not be read';
+      showMsg(msgDiv, imageError.message || 'This photo could not be read. Save it as JPG or PNG and try again.', 'error');
+      return;
     }
 
     btn.disabled = true;

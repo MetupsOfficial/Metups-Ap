@@ -1019,6 +1019,7 @@
       <div class="nav-item" data-section="admins" onclick="navigate('admins')" data-min-role="0"><span class="icon">A</span> Admin accounts</div>
       <div class="nav-item" data-section="audit" onclick="navigate('audit')" data-min-role="1"><span class="icon">⌕</span> Audit log</div>
       <div class="nav-item" data-section="feature-flags" onclick="navigate('feature-flags')" data-min-role="1"><span class="icon">F</span> Release controls</div>
+      <div class="nav-item" data-section="test-access" onclick="navigate('test-access')" data-min-role="1"><span class="icon">✓</span> Test access</div>
     </details>
     <details class="nav-group">
       <summary class="nav-section">Operations records</summary>
@@ -1257,6 +1258,16 @@
   <div class="section" id="section-feature-flags">
     <div class="admin-page-head"><div><div class="workspace-eyebrow">System</div><h1>Release controls</h1><p>Feature availability switches used by Metups services.</p></div><button class="refresh-btn" onclick="loadFeatureFlags()">↻ Refresh</button></div>
     <div class="table-card"><div id="featureFlagsList" style="padding:18px;color:var(--text-muted)">Loading release controls…</div></div>
+  </div>
+
+  <div class="section" id="section-test-access">
+    <div class="admin-page-head"><div><div class="workspace-eyebrow">System</div><h1>Test account access</h1><p>Grant selected accounts access to features while the global release controls stay off.</p></div><button class="refresh-btn" onclick="loadTestAccess()">↻ Refresh</button></div>
+    <div class="table-card" style="padding:18px;margin-bottom:16px">
+      <label for="testAccountSearch" style="display:block;margin-bottom:8px;color:var(--white);font-weight:600">Find an account</label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><input id="testAccountSearch" class="filter-select" type="search" placeholder="Name or email" style="flex:1;min-width:220px"><button class="btn btn-primary" onclick="loadTestAccess()">Search</button></div>
+      <div id="testAccountsList" style="margin-top:14px;color:var(--text-muted)">Search for an account to manage its test access.</div>
+    </div>
+    <div class="table-card" style="padding:18px"><h3 id="testAccessTitle">Select an account</h3><p id="testAccessHelp" style="color:var(--text-muted)">Feature grants apply to this account only. Unchecking a feature removes its override and returns it to the global release setting.</p><div id="testAccessFeatures"></div></div>
   </div>
 
   <!-- ── Admins section ── -->
@@ -1887,6 +1898,7 @@ function refreshCurrentSection() {
     moderation: loadFlags,
     supporters: async () => { await Promise.all([loadSupporters(), loadOtherPayments()]); },
     'feature-flags': loadFeatureFlags,
+    'test-access': loadTestAccess,
     admins:     loadAdmins,
     audit:      loadAudit,
     workspace:  async () => {
@@ -3335,6 +3347,42 @@ async function setFeatureFlag(key, enabled) {
   const result = await rpc('admin_set_feature_flag', { p_token: token, p_key: key, p_enabled: enabled });
   if (!result?.ok) { showToast(result?.error || 'Could not update release control', 'error'); await loadFeatureFlags(); return; }
   showToast(key + (enabled ? ' enabled' : ' disabled'));
+}
+
+let testAccessAccounts = [];
+let selectedTestAccount = null;
+async function loadTestAccess() {
+  const host = document.getElementById('testAccountsList');
+  if (!host) return;
+  host.textContent = 'Loading accounts…';
+  const result = await rpc('admin_get_test_accounts', { p_token: token, p_query: document.getElementById('testAccountSearch').value.trim() });
+  if (!result?.ok) { host.textContent = result?.error || 'Could not load accounts'; return; }
+  testAccessAccounts = result.accounts || [];
+  if (!testAccessAccounts.length) { host.innerHTML = '<div class="empty-state">No matching accounts found.</div>'; return; }
+  host.innerHTML = testAccessAccounts.map(account => `<button type="button" class="action-btn ${selectedTestAccount?.id === account.id ? 'active' : ''}" style="display:block;width:100%;text-align:left;padding:12px;margin-top:6px" onclick="selectTestAccount('${account.id}')"><strong>${esc(account.name)}</strong><span style="display:block;color:var(--text-muted)">${esc(account.email || account.id)}</span></button>`).join('');
+  if (selectedTestAccount) {
+    selectedTestAccount = testAccessAccounts.find(account => account.id === selectedTestAccount.id) || null;
+    if (selectedTestAccount) renderTestAccessFeatures(result.features || []);
+  }
+}
+function selectTestAccount(id) {
+  selectedTestAccount = testAccessAccounts.find(account => account.id === id) || null;
+  document.getElementById('testAccountsList').innerHTML = testAccessAccounts.map(account => `<button type="button" class="action-btn ${selectedTestAccount?.id === account.id ? 'active' : ''}" style="display:block;width:100%;text-align:left;padding:12px;margin-top:6px" onclick="selectTestAccount('${account.id}')"><strong>${esc(account.name)}</strong><span style="display:block;color:var(--text-muted)">${esc(account.email || account.id)}</span></button>`).join('');
+  rpc('admin_get_test_accounts', { p_token: token, p_query: document.getElementById('testAccountSearch').value.trim() }).then(result => { if (result?.ok && selectedTestAccount?.id === id) renderTestAccessFeatures(result.features || []); });
+}
+function renderTestAccessFeatures(features) {
+  if (!selectedTestAccount) return;
+  document.getElementById('testAccessTitle').textContent = `Feature access · ${selectedTestAccount.name}`;
+  const host = document.getElementById('testAccessFeatures');
+  host.innerHTML = (features || []).map(feature => `<label style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 2px;border-bottom:1px solid var(--border)"><span><strong style="display:block;color:var(--white)">${esc(feature.key)}</strong><small>${esc(feature.description || '')}</small></span><input type="checkbox" ${selectedTestAccount.overrides?.[feature.key] === true ? 'checked' : ''} onchange="setTestAccountFeature('${esc(feature.key)}',this.checked)" aria-label="Grant ${esc(feature.key)} to account"></label>`).join('') || '<div class="empty-state">Add a release control before granting test access.</div>';
+}
+async function setTestAccountFeature(key, enabled) {
+  if (!selectedTestAccount) return;
+  const result = await rpc('admin_set_account_feature', { p_token: token, p_user_id: selectedTestAccount.id, p_key: key, p_enabled: enabled });
+  if (!result?.ok) { showToast(result?.error || 'Could not update account access', 'error'); await loadTestAccess(); return; }
+  selectedTestAccount.overrides ||= {};
+  if (enabled) selectedTestAccount.overrides[key] = true; else delete selectedTestAccount.overrides[key];
+  showToast(`${key} ${enabled ? 'granted to account' : 'removed from account'}`);
 }
 
 async function loadOtherPayments() {

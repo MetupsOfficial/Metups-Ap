@@ -1096,6 +1096,12 @@
         <section class="overview-card"><h2>Listings by category</h2><div id="categorySnapshot" class="overview-list"></div></section>
         <section class="overview-card"><h2>Seller funnel</h2><div id="funnelSnapshot" class="overview-list"></div></section>
       </div>
+      <section class="table-card" style="margin-top:16px;padding:18px">
+        <div class="table-header"><h3>System health</h3><button class="refresh-btn" onclick="renderHealth()">↻ Refresh checks</button></div>
+        <div id="healthGrid" class="status-grid"><div class="status-item">Checking services…</div></div>
+        <div id="healthQueues" class="status-grid" style="margin-top:14px"></div>
+        <div id="healthCheckedAt" style="margin-top:10px;color:var(--text-muted);font-size:.72rem"></div>
+      </section>
       <section class="table-card" style="margin-top:16px"><div class="table-header"><h3>Top listings by views</h3></div><table><thead><tr><th>Listing</th><th>Category</th><th>Price</th><th>City</th><th>Views</th><th>Age</th><th>Messages</th></tr></thead><tbody id="topListingsBody"></tbody></table></section>
     </div>
   </div>
@@ -2244,6 +2250,7 @@ function toggleSidebar() {
     }
     analyticsData = data;
     renderExecutiveOverview(data);
+    renderHealth();
     updateFlagBadge(data.kpis?.pending_flags);
   }
 
@@ -2999,21 +3006,67 @@ function toggleSidebar() {
     }).join('');
   }
 
+  async function checkRealtimeHealth() {
+    return new Promise(resolve => {
+      if (!window.WebSocket) return resolve(false);
+      const wsUrl = SUPABASE_URL.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:') +
+        '/realtime/v1/websocket?apikey=' + encodeURIComponent(SUPABASE_ANON_KEY) + '&vsn=1.0.0';
+      let settled = false;
+      const finish = ok => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { ws.close(); } catch (_) {}
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), 6000);
+      let ws;
+      try { ws = new WebSocket(wsUrl); } catch (_) { finish(false); return; }
+      ws.onopen = () => finish(true);
+      ws.onerror = () => finish(false);
+      ws.onclose = () => finish(false);
+    });
+  }
+
   async function renderHealth() {
+    const grid = document.getElementById('healthGrid');
+    if (!grid) return;
+    grid.innerHTML = '<div class="status-item">Checking database and service endpoints…</div>';
+    const [databaseResult, authResult, realtimeResult] = await Promise.allSettled([
+      rpc('admin_get_system_health', { p_token: token }),
+      fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY } }).then(response => response.ok),
+      checkRealtimeHealth()
+    ]);
+    const database = databaseResult.status === 'fulfilled' ? databaseResult.value : null;
+    const authOk = authResult.status === 'fulfilled' && authResult.value === true;
+    const realtimeOk = realtimeResult.status === 'fulfilled' && realtimeResult.value === true;
+    const databaseOk = database?.ok === true;
     const checks = [
-      { label:'Database',  fn: async () => { const r = await rpc('admin_verify',{p_token:token}); return r.ok; } },
-      { label:'Auth',      fn: async () => { const r = await fetch(`${SUPABASE_URL}/auth/v1/settings`,{headers:{apikey:SUPABASE_ANON_KEY}}); return r.ok; } },
-      { label:'Realtime',  fn: async () => true },
+      { label: 'Database', ok: databaseOk, detail: databaseOk ? `${database.database_latency_ms} ms` : (database?.error || 'Unavailable') },
+      { label: 'Auth', ok: authOk, detail: authOk ? 'Responding' : 'Unavailable' },
+      { label: 'Realtime', ok: realtimeOk, detail: realtimeOk ? 'Connected' : 'Unavailable' }
     ];
-    const results = await Promise.allSettled(checks.map(c=>c.fn()));
-    document.getElementById('healthGrid').innerHTML = checks.map((c,i) => {
-      const ok = results[i].status==='fulfilled' && results[i].value===true;
-      return `<div class="status-item">
-        <div class="dot ${ok?'green pulse':'red'}"></div>
-        <span>${c.label}</span>
-        <span style="color:${ok?'var(--teal)':'var(--error)'};font-size:.7rem;margin-left:4px">${ok?'OK':'Error'}</span>
-      </div>`;
+    grid.innerHTML = checks.map(check => `<div class="status-item">
+      <div class="dot ${check.ok ? 'green pulse' : 'red'}"></div><strong>${check.label}</strong>
+      <span style="color:${check.ok ? 'var(--teal)' : 'var(--error)'};font-size:.7rem;margin-left:4px">${esc(check.detail)}</span>
+    </div>`).join('');
+
+    const q = database?.queues || {};
+    const queueMetrics = [
+      ['Pending payments', q.pending_payments],
+      ['Payments pending over 30 min', q.overdue_payments],
+      ['Urgent support cases', q.urgent_support_cases],
+      ['Pending content flags', q.pending_flags]
+    ];
+    document.getElementById('healthQueues').innerHTML = queueMetrics.map(([label, value]) => {
+      const restricted = value == null;
+      const warning = !restricted && Number(value) > 0;
+      const display = !databaseOk ? 'Unavailable' : restricted ? 'Restricted' : fmt(value);
+      return `<div class="status-item"><span>${label}</span><strong style="color:${!databaseOk ? 'var(--error)' : restricted ? 'var(--text-muted)' : warning ? '#FFB347' : 'var(--teal)'}">${display}</strong></div>`;
     }).join('');
+    document.getElementById('healthCheckedAt').textContent = database?.checked_at
+      ? 'Last checked ' + new Date(database.checked_at).toLocaleString()
+      : 'Database queue metrics unavailable';
   }
 
   function renderTopListings(rows) {

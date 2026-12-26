@@ -608,7 +608,7 @@
     const whatsappLink = buildWhatsAppListingContact(product.seller?.phone, product, productUrl);
     const shareText = [
       `Check out this listing on Metups!\n\n${product.title} — ${formatCurrency(product.price)}`,
-      productUrl,
+      `View full listing:\n${productUrl}`,
       whatsappLink ? `Contact the seller on WhatsApp:\n${whatsappLink}` : '',
     ].filter(Boolean).join('\n\n');
 

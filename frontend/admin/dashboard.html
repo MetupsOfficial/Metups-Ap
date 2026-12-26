@@ -1021,25 +1021,25 @@
     </details>
     <details class="nav-group" open>
       <summary class="nav-section">Users &amp; Listings</summary>
-      <div class="nav-item" data-section="users" data-department="people" onclick="navigate('users')" data-min-role="1"><span class="icon">U</span> People &amp; accounts</div>
-      <div class="nav-item" data-section="listings" data-department="marketplace" onclick="navigate('listings')" data-min-role="2"><span class="icon">L</span> Listings</div>
-      <div class="nav-item" data-section="moderation" data-department="trust_safety" onclick="navigate('moderation')" data-min-role="2"><span class="icon">!</span> Trust &amp; safety<span class="nav-badge" id="flagBadge" style="display:none">0</span></div>
+      <div class="nav-item" data-section="users" data-department="people" onclick="navigate('users')"><span class="icon">U</span> People &amp; accounts</div>
+      <div class="nav-item" data-section="listings" data-department="marketplace" onclick="navigate('listings')"><span class="icon">L</span> Listings</div>
+      <div class="nav-item" data-section="moderation" data-department="trust_safety" onclick="navigate('moderation')"><span class="icon">!</span> Trust &amp; safety<span class="nav-badge" id="flagBadge" style="display:none">0</span></div>
     </details>
     <details class="nav-group" open>
       <summary class="nav-section">Payments</summary>
-      <div class="nav-item" data-section="supporters" onclick="navigate('supporters')" data-min-role="1"><span class="icon">$</span> Payments &amp; supporters<span class="nav-badge" id="supportBadge" style="display:none">0</span></div>
+      <div class="nav-item" data-section="supporters" data-department="finance" onclick="navigate('supporters')"><span class="icon">$</span> Payments &amp; supporters<span class="nav-badge" id="supportBadge" style="display:none">0</span></div>
     </details>
     <details class="nav-group" open>
-      <summary class="nav-section">WhatsApp</summary>
-      <div class="nav-item" data-section="whatsapp" onclick="navigate('whatsapp')" data-min-role="1"><span class="icon">W</span> Activity</div>
-      <div class="nav-item" data-section="whatsapp-poster" onclick="navigate('whatsapp-poster')" data-min-role="1"><span class="icon">↗</span> Group poster</div>
+      <summary class="nav-section">WhatsApp operations</summary>
+      <div class="nav-item" data-section="whatsapp" data-department="whatsapp_operations" onclick="navigate('whatsapp')"><span class="icon">W</span> Activity</div>
+      <div class="nav-item" data-section="whatsapp-poster" data-department="whatsapp_operations" onclick="navigate('whatsapp-poster')"><span class="icon">↗</span> Group poster</div>
     </details>
     <details class="nav-group">
       <summary class="nav-section">System</summary>
       <div class="nav-item" data-section="admins" onclick="navigate('admins')" data-min-role="0"><span class="icon">A</span> Admin accounts</div>
-      <div class="nav-item" data-section="audit" onclick="navigate('audit')" data-min-role="1"><span class="icon">⌕</span> Audit log</div>
-      <div class="nav-item" data-section="feature-flags" onclick="navigate('feature-flags')" data-min-role="1"><span class="icon">F</span> Release controls</div>
-      <div class="nav-item" data-section="test-access" onclick="navigate('test-access')" data-min-role="1"><span class="icon">✓</span> Test access</div>
+      <div class="nav-item" data-section="audit" data-department="audit" onclick="navigate('audit')"><span class="icon">⌕</span> Audit log</div>
+      <div class="nav-item" data-section="feature-flags" data-department="release_management" onclick="navigate('feature-flags')"><span class="icon">F</span> Feature rollout</div>
+      <div class="nav-item" data-section="test-access" data-department="release_management" onclick="navigate('test-access')"><span class="icon">✓</span> Test accounts</div>
     </details>
     <details class="nav-group">
       <summary class="nav-section">Operations records</summary>
@@ -1410,7 +1410,7 @@
 
 <div class="modal-overlay" id="permissionsModal">
   <div class="modal" style="max-width:760px;max-height:90vh;overflow-y:auto">
-    <h3>Department Access</h3><p>Choose which MCC departments this admin can see and what they can do. Super Admins always have full access.</p>
+    <h3>Department Access</h3><p>Choose which areas this admin can view and what actions they can take. Saving applies this access set; changing their role resets it to that role’s preset. Super Admins always have full access.</p>
     <input type="hidden" id="permissionAdminId">
     <div id="permissionGrid" style="margin-top:16px"></div>
     <div class="modal-actions"><button class="btn-cancel" onclick="closeModal('permissionsModal')">Cancel</button><button class="btn-primary" onclick="saveAdminPermissions()">Save Access</button></div>
@@ -1635,7 +1635,13 @@ function updateNavGroups() {
 
 async function loadMccPermissions() {
   const result = await rpc('mcc_get_my_permissions', { p_token: token });
-  if (!result?.ok) { console.warn('MCC permissions unavailable:', result?.error); return; }
+  if (!result?.ok) {
+    console.warn('MCC permissions unavailable:', result?.error);
+    mccPermissions = [];
+    document.querySelectorAll('[data-department]').forEach(item => { item.style.display = 'none'; });
+    updateNavGroups();
+    return;
+  }
   mccPermissions = result.super_admin ? null : (result.permissions || []);
   document.querySelectorAll('[data-department]').forEach(item => {
     const allowed = mccCan(item.dataset.department, 'read');
@@ -3240,7 +3246,7 @@ async function createAdmin() {
 }
 async function changeRole(adminId, newRole) {
   const res = await rpc('admin_manage_admins', { p_token: token, p_action: 'update_role', p_target: { id: adminId, role: newRole } });
-  if (res.ok) showToast('Role updated'); else { showToast(res.error, 'error'); loadAdmins(); }
+  if (res.ok) { showToast('Role updated; its access preset was applied'); loadAdmins(); } else { showToast(res.error, 'error'); loadAdmins(); }
 }
 async function deactivateAdmin(adminId) {
   if (!confirm('Remove this admin account?')) return;
@@ -3252,6 +3258,8 @@ const mccPermissionDepartments = [
   ['executive', 'Executive Dashboard'], ['marketplace', 'Marketplace Operations'], ['people', 'People & Accounts'],
   ['customer_success', 'Customer Success'], ['growth', 'Growth Department'], ['intelligence', 'Metups Intelligence'],
   ['knowledge', 'Knowledge Base'], ['decisions', 'Decision Journal'], ['roadmap', 'Vision & Roadmap'], ['trust_safety', 'Trust & Safety'],
+  ['finance', 'Finance'], ['ai', 'AI Operations'], ['whatsapp_operations', 'WhatsApp Operations'],
+  ['release_management', 'Feature Management'], ['audit', 'Audit Log'], ['admin_access', 'Administrator Access'],
 ];
 async function openPermissionsModal(adminId) {
   document.getElementById('permissionAdminId').value = adminId;

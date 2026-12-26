@@ -1341,6 +1341,10 @@
     <div class="table-card">
       <div class="table-header">
         <h3>Admin Accounts</h3>
+        <input class="search-input" id="adminDirectorySearch" type="search" placeholder="Search name or email" onkeydown="if(event.key==='Enter'){adminDirectoryPage=0;loadAdmins()}">
+        <select class="filter-select" id="adminDirectoryStatus" onchange="adminDirectoryPage=0;loadAdmins()"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select>
+        <select class="filter-select" id="adminDirectoryRole" onchange="adminDirectoryPage=0;loadAdmins()"><option value="">All roles</option><option value="0">Super Admin</option><option value="1">Admin</option><option value="2">Moderator</option><option value="3">Analyst</option></select>
+        <button class="refresh-btn" onclick="adminDirectoryPage=0;loadAdmins()">Search</button>
         <button class="refresh-btn" id="newAdminBtn" onclick="openCreateAdminModal()" style="color:var(--teal)">
           + New Admin
         </button>
@@ -1354,6 +1358,7 @@
         </thead>
         <tbody id="adminsBody"><tr><td colspan="7" class="empty-state">Loading admin accounts…</td></tr></tbody>
       </table>
+      <div class="pagination"><span class="page-info" id="adminDirectoryPageInfo">—</span><button class="page-btn" id="adminDirectoryPrev" onclick="adminDirectoryPage=Math.max(0,adminDirectoryPage-1);loadAdmins()">← Prev</button><button class="page-btn" id="adminDirectoryNext" onclick="adminDirectoryPage++;loadAdmins()">Next →</button></div>
     </div>
     <div class="table-card" style="margin-top:20px">
       <div class="kpi-grid" id="adminAccessSummary" style="padding:16px 16px 0;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"></div>
@@ -3500,17 +3505,22 @@ async function resolveFlag(flagId, resolution) {
 let adminSessionNames = {};
 let adminAccessPage = 0;
 let adminAccessHistoryPage = 0;
+let adminDirectoryPage = 0;
 async function loadAdmins() {
   document.getElementById('newAdminBtn').style.display = adminInfo.role === 0 ? '' : 'none';
-  const data = await rpc('admin_manage_admins', { p_token: token, p_action: 'list', p_target: {} });
+  const roleValue = document.getElementById('adminDirectoryRole')?.value || '';
+  const data = await rpc('mcc_admin_directory', {
+    p_token: token,
+    p_search: document.getElementById('adminDirectorySearch')?.value.trim() || '',
+    p_status: document.getElementById('adminDirectoryStatus')?.value || 'all',
+    p_role: roleValue === '' ? null : Number(roleValue),
+    p_page: adminDirectoryPage,
+  });
   if (!data.ok) { document.getElementById('adminsBody').innerHTML = `<tr><td colspan="7" class="empty-state">${esc(data.error || 'Could not load admin accounts.')}</td></tr>`; showToast(data.error, 'error'); return; }
-  if (!data.admins || !data.admins.length) {
-    document.getElementById('adminsBody').innerHTML = '<tr><td colspan="7" class="empty-state">No admins found</td></tr>';
-    return;
-  }
-  adminSessionNames = Object.fromEntries(data.admins.map(admin => [admin.id, admin.name || admin.email || 'Administrator']));
+  const admins = data.admins || [];
+  adminSessionNames = Object.fromEntries(admins.map(admin => [admin.id, admin.name || admin.email || 'Administrator']));
   const canManageAdminAccess = adminInfo.role === 0;
-  document.getElementById('adminsBody').innerHTML = data.admins.map(a => {
+  document.getElementById('adminsBody').innerHTML = admins.length ? admins.map(a => {
     const roleSelect = a.role > 0 && a.is_active && canManageAdminAccess
       ? '<select class="filter-select" style="font-size:.7rem;padding:3px 6px" onchange="changeRole(\'' + a.id + '\',this.value)">' +
           '<option value="1"' + (a.role==1?' selected':'') + '>Admin</option>' +
@@ -3522,19 +3532,25 @@ async function loadAdmins() {
     const sessionsButton = canManageAdminAccess
       ? (a.is_active ? '<button class="action-btn" onclick="openAdminSessions(\'' + a.id + '\')">Sessions</button>' : '')
       : '';
-    const reactivateButton = a.role > 0 && !a.is_active && canManageAdminAccess
+    const reactivateButton = a.can_reactivate && canManageAdminAccess
       ? '<button class="action-btn" onclick="reactivateAdmin(\'' + a.id + '\')">Reactivate</button>'
       : '';
+    const adminStatus = a.is_suspended ? 'Suspended' : a.is_active ? 'Active' : 'Inactive';
+    const adminStatusClass = a.is_suspended ? 'banned' : a.is_active ? 'active' : 'removed';
     return '<tr>' +
       '<td style="font-weight:600;color:var(--white)">' + esc(a.name) + '</td>' +
       '<td style="font-size:.75rem;color:var(--text-muted)">' + esc(a.email) + '</td>' +
       '<td><span class="role-badge role-' + a.role + '">' + ROLES[a.role] + '</span></td>' +
-      '<td><span class="badge ' + (a.is_active?'active':'removed') + '">' + (a.is_active?'Active':'Inactive') + '</span></td>' +
+      '<td><span class="badge ' + adminStatusClass + '">' + adminStatus + '</span></td>' +
       '<td style="font-size:.72rem;color:var(--text-muted)">' + (a.last_login_at||'Never') + '</td>' +
       '<td style="font-size:.72rem;color:var(--text-muted)">' + a.created_at + '</td>' +
       '<td>' + roleSelect + sessionsButton + reactivateButton + (a.role > 0 && a.is_active && canManageAdminAccess ? ' <button class="action-btn" onclick="openPermissionsModal(\'' + a.id + '\')">Department access</button>' : '') + '</td>' +
       '</tr>';
-  }).join('');
+  }).join('') : '<tr><td colspan="7" class="empty-state">No admins match these filters.</td></tr>';
+  const pages = Math.max(1, Math.ceil((data.total || 0) / (data.page_size || 50)));
+  document.getElementById('adminDirectoryPageInfo').textContent = `Page ${adminDirectoryPage + 1} of ${pages} · ${data.total || 0} administrators`;
+  document.getElementById('adminDirectoryPrev').disabled = adminDirectoryPage <= 0;
+  document.getElementById('adminDirectoryNext').disabled = adminDirectoryPage + 1 >= pages;
   if (canManageAdminAccess) await Promise.all([loadAdminAccessReview(), loadAdminAccessHistory()]);
 }
 async function loadAdminAccessReview() {

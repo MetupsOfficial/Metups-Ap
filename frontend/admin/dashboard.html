@@ -1423,6 +1423,16 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="adminSessionsModal">
+  <div class="modal" style="max-width:720px">
+    <h3 id="adminSessionsTitle">Administrator sessions</h3>
+    <p>Review active dashboard sessions. Revoking a session takes effect on its next request.</p>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="action-btn danger" id="revokeAllAdminSessionsBtn" onclick="revokeAdminSessions('revoke_all')">End all sessions</button></div>
+    <div id="adminSessionsList" style="max-height:55vh;overflow:auto">Loading sessions…</div>
+    <div class="modal-actions"><button class="btn-cancel" onclick="closeModal('adminSessionsModal')">Close</button></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="supportCaseCreateModal">
   <div class="modal" style="max-width:620px;max-height:90vh;overflow-y:auto">
     <h3>Log a support request</h3><p>Record an issue received from a customer by phone, email, or another channel.</p>
@@ -3336,6 +3346,7 @@ async function resolveFlag(flagId, resolution) {
 }
 
 // ── Admins ────────────────────────────────────────────────────────
+let adminSessionNames = {};
 async function loadAdmins() {
   document.getElementById('newAdminBtn').style.display = adminInfo.role === 0 ? '' : 'none';
   const data = await rpc('admin_manage_admins', { p_token: token, p_action: 'list', p_target: {} });
@@ -3344,6 +3355,7 @@ async function loadAdmins() {
     document.getElementById('adminsBody').innerHTML = '<tr><td colspan="7" class="empty-state">No admins found</td></tr>';
     return;
   }
+  adminSessionNames = Object.fromEntries(data.admins.map(admin => [admin.id, admin.name || admin.email || 'Administrator']));
   const canManageAdminAccess = adminInfo.role === 0;
   document.getElementById('adminsBody').innerHTML = data.admins.map(a => {
     const roleSelect = a.role > 0 && canManageAdminAccess
@@ -3354,6 +3366,9 @@ async function loadAdmins() {
         '</select> ' +
         '<button class="action-btn danger" onclick="deactivateAdmin(\'' + a.id + '\')">Remove</button>'
       : '';
+    const sessionsButton = canManageAdminAccess
+      ? '<button class="action-btn" onclick="openAdminSessions(\'' + a.id + '\')">Sessions</button>'
+      : '';
     return '<tr>' +
       '<td style="font-weight:600;color:var(--white)">' + esc(a.name) + '</td>' +
       '<td style="font-size:.75rem;color:var(--text-muted)">' + esc(a.email) + '</td>' +
@@ -3361,7 +3376,7 @@ async function loadAdmins() {
       '<td><span class="badge ' + (a.is_active?'active':'removed') + '">' + (a.is_active?'Active':'Inactive') + '</span></td>' +
       '<td style="font-size:.72rem;color:var(--text-muted)">' + (a.last_login_at||'Never') + '</td>' +
       '<td style="font-size:.72rem;color:var(--text-muted)">' + a.created_at + '</td>' +
-      '<td>' + roleSelect + (a.role > 0 && canManageAdminAccess ? ' <button class="action-btn" onclick="openPermissionsModal(\'' + a.id + '\')">Department access</button>' : '') + '</td>' +
+      '<td>' + roleSelect + sessionsButton + (a.role > 0 && canManageAdminAccess ? ' <button class="action-btn" onclick="openPermissionsModal(\'' + a.id + '\')">Department access</button>' : '') + '</td>' +
       '</tr>';
   }).join('');
 }
@@ -3383,6 +3398,36 @@ async function deactivateAdmin(adminId) {
   if (!confirm('Remove this admin account?')) return;
   const res = await rpc('admin_manage_admins', { p_token: token, p_action: 'deactivate', p_target: { id: adminId } });
   if (res.ok) { showToast('Admin removed'); loadAdmins(); } else showToast(res.error, 'error');
+}
+
+let selectedSessionAdminId = null;
+async function openAdminSessions(adminId) {
+  selectedSessionAdminId = adminId;
+  document.getElementById('adminSessionsTitle').textContent = 'Sessions — ' + (adminSessionNames[adminId] || 'Administrator');
+  document.getElementById('adminSessionsList').innerHTML = '<div class="empty-state">Loading sessions…</div>';
+  document.getElementById('adminSessionsModal').classList.add('show');
+  await loadAdminSessions();
+}
+async function loadAdminSessions() {
+  if (!selectedSessionAdminId) return;
+  const result = await rpc('mcc_manage_admin_sessions', { p_token: token, p_action: 'list', p_admin_id: selectedSessionAdminId, p_session_id: null });
+  if (!result?.ok) {
+    document.getElementById('adminSessionsList').innerHTML = '<div class="empty-state">' + esc(result?.error || 'Could not load sessions') + '</div>';
+    return;
+  }
+  const sessions = result.sessions || [];
+  document.getElementById('revokeAllAdminSessionsBtn').disabled = !sessions.length;
+  document.getElementById('adminSessionsList').innerHTML = sessions.length ? '<table><thead><tr><th>Started</th><th>Expires</th><th>IP address</th><th></th></tr></thead><tbody>' + sessions.map(session =>
+    '<tr><td>' + esc(new Date(session.created_at).toLocaleString()) + '</td><td>' + esc(new Date(session.expires_at).toLocaleString()) + '</td><td>' + esc(session.ip_address || 'Not recorded') + '</td><td><button class="action-btn danger" onclick="revokeAdminSessions(\'revoke\',\'' + session.id + '\')">Revoke</button></td></tr>'
+  ).join('') + '</tbody></table>' : '<div class="empty-state">No active sessions</div>';
+}
+async function revokeAdminSessions(action, sessionId = null) {
+  if (!selectedSessionAdminId) return;
+  if (!confirm(action === 'revoke_all' ? 'End every active session for this administrator?' : 'Revoke this administrator session?')) return;
+  const result = await rpc('mcc_manage_admin_sessions', { p_token: token, p_action: action, p_admin_id: selectedSessionAdminId, p_session_id: sessionId });
+  if (!result?.ok) { showToast(result?.error || 'Could not revoke session', 'error'); return; }
+  showToast(result.revoked_count ? 'Session access revoked' : 'No matching active session was found');
+  await loadAdminSessions();
 }
 
 const mccPermissionDepartments = [

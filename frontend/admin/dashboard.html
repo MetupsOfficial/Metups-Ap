@@ -3500,7 +3500,7 @@ async function loadAdmins() {
   adminSessionNames = Object.fromEntries(data.admins.map(admin => [admin.id, admin.name || admin.email || 'Administrator']));
   const canManageAdminAccess = adminInfo.role === 0;
   document.getElementById('adminsBody').innerHTML = data.admins.map(a => {
-    const roleSelect = a.role > 0 && canManageAdminAccess
+    const roleSelect = a.role > 0 && a.is_active && canManageAdminAccess
       ? '<select class="filter-select" style="font-size:.7rem;padding:3px 6px" onchange="changeRole(\'' + a.id + '\',this.value)">' +
           '<option value="1"' + (a.role==1?' selected':'') + '>Admin</option>' +
           '<option value="2"' + (a.role==2?' selected':'') + '>Moderator</option>' +
@@ -3509,7 +3509,10 @@ async function loadAdmins() {
         (a.is_active ? '<button class="action-btn danger" onclick="deactivateAdmin(\'' + a.id + '\')">Deactivate</button>' : '')
       : '';
     const sessionsButton = canManageAdminAccess
-      ? '<button class="action-btn" onclick="openAdminSessions(\'' + a.id + '\')">Sessions</button>'
+      ? (a.is_active ? '<button class="action-btn" onclick="openAdminSessions(\'' + a.id + '\')">Sessions</button>' : '')
+      : '';
+    const reactivateButton = a.role > 0 && !a.is_active && canManageAdminAccess
+      ? '<button class="action-btn" onclick="reactivateAdmin(\'' + a.id + '\')">Reactivate</button>'
       : '';
     return '<tr>' +
       '<td style="font-weight:600;color:var(--white)">' + esc(a.name) + '</td>' +
@@ -3518,7 +3521,7 @@ async function loadAdmins() {
       '<td><span class="badge ' + (a.is_active?'active':'removed') + '">' + (a.is_active?'Active':'Inactive') + '</span></td>' +
       '<td style="font-size:.72rem;color:var(--text-muted)">' + (a.last_login_at||'Never') + '</td>' +
       '<td style="font-size:.72rem;color:var(--text-muted)">' + a.created_at + '</td>' +
-      '<td>' + roleSelect + sessionsButton + (a.role > 0 && canManageAdminAccess ? ' <button class="action-btn" onclick="openPermissionsModal(\'' + a.id + '\')">Department access</button>' : '') + '</td>' +
+      '<td>' + roleSelect + sessionsButton + reactivateButton + (a.role > 0 && a.is_active && canManageAdminAccess ? ' <button class="action-btn" onclick="openPermissionsModal(\'' + a.id + '\')">Department access</button>' : '') + '</td>' +
       '</tr>';
   }).join('');
   if (canManageAdminAccess) await loadAdminAccessReview();
@@ -3573,6 +3576,14 @@ async function deactivateAdmin(adminId) {
   if (!reason) return;
   const res = await rpc('admin_manage_admins', { p_token: token, p_action: 'deactivate', p_target: { id: adminId, reason } });
   if (res.ok) { showToast('Admin deactivated and sessions revoked'); loadAdmins(); } else showToast(res.error, 'error');
+}
+async function reactivateAdmin(adminId) {
+  const reason = accessChangeReason('reactivate this administrator');
+  if (!reason) return;
+  const result = await rpc('mcc_reactivate_admin', { p_token: token, p_admin_id: adminId, p_reason: reason });
+  if (!result?.ok) { showToast(result?.error || 'Could not reactivate administrator', 'error'); return; }
+  showToast('Admin reactivated; role access preset restored');
+  await loadAdmins();
 }
 function accessChangeReason(action) {
   const reason = window.prompt('Enter why you need to ' + action + ' (at least 8 characters):');

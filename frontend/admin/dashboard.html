@@ -1342,7 +1342,7 @@
       <div class="table-header">
         <h3>Admin Accounts</h3>
         <input class="search-input" id="adminDirectorySearch" type="search" placeholder="Search name or email" onkeydown="if(event.key==='Enter'){adminDirectoryPage=0;loadAdmins()}">
-        <select class="filter-select" id="adminDirectoryStatus" onchange="adminDirectoryPage=0;loadAdmins()"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select>
+        <select class="filter-select" id="adminDirectoryStatus" onchange="adminDirectoryPage=0;loadAdmins()"><option value="all">All statuses</option><option value="active">Active · login under 90 days</option><option value="dormant">Dormant · no login in 90 days</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select>
         <select class="filter-select" id="adminDirectoryRole" onchange="adminDirectoryPage=0;loadAdmins()"><option value="">All roles</option><option value="0">Super Admin</option><option value="1">Admin</option><option value="2">Moderator</option><option value="3">Analyst</option></select>
         <button class="refresh-btn" onclick="adminDirectoryPage=0;loadAdmins()">Search</button>
         <button class="refresh-btn" id="newAdminBtn" onclick="openCreateAdminModal()" style="color:var(--teal)">
@@ -1353,7 +1353,7 @@
         <thead>
           <tr>
             <th>Name</th><th>Email</th><th>Role</th>
-            <th>Status</th><th>Last Login</th><th>Created</th><th>Actions</th>
+            <th>Status</th><th>Last Admin Login</th><th>Created</th><th>Actions</th>
           </tr>
         </thead>
         <tbody id="adminsBody"><tr><td colspan="7" class="empty-state">Loading admin accounts…</td></tr></tbody>
@@ -3574,8 +3574,8 @@ async function loadAdmins() {
     const reactivateButton = a.can_reactivate && canManageAdminAccess
       ? '<button class="action-btn" onclick="reactivateAdmin(\'' + a.id + '\')">Reactivate</button>'
       : '';
-    const adminStatus = a.is_suspended ? 'Suspended' : a.is_active ? 'Active' : 'Inactive';
-    const adminStatusClass = a.is_suspended ? 'banned' : a.is_active ? 'active' : 'removed';
+    const adminStatus = a.is_suspended ? 'Suspended' : a.can_reactivate ? 'Inactive' : a.is_dormant ? 'Dormant' : 'Active';
+    const adminStatusClass = a.is_suspended ? 'banned' : a.is_dormant ? 'pending' : a.is_active ? 'active' : 'removed';
     return '<tr>' +
       '<td style="font-weight:600;color:var(--white)">' + esc(a.name) + '</td>' +
       '<td style="font-size:.75rem;color:var(--text-muted)">' + esc(a.email) + '</td>' +

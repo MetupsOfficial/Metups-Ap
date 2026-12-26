@@ -2286,11 +2286,13 @@ function toggleSidebar() {
     };
     const cards = cardsByTab[currentTab] || cardsByTab.overview;
     document.getElementById('kpiGrid').innerHTML = cards.map(([label,value]) => `<article class="kpi-card"><div class="kpi-label">${esc(label)}</div><div class="kpi-value">${esc(String(value ?? 0))}</div></article>`).join('');
-    const trendMetrics = { overview:['Daily events',row=>Number(row.users||0)+Number(row.listings||0)+Number(row.messages||0)], growth:['New users by day',row=>Number(row.users||0)], marketplace:['New listings by day',row=>Number(row.listings||0)], engagement:['Messages by day',row=>Number(row.messages||0)], geography:['Accounts by city',row=>Number(row.count||0)], revenue:['Revenue series',()=>0] };
+    const periodWord = currentPeriod === 'monthly' ? 'month' : currentPeriod === 'weekly' ? 'week' : 'day';
+    const trendMetrics = { overview:[`Daily events${periodWord === 'day' ? '' : ` by ${periodWord}`}`,row=>Number(row.users||0)+Number(row.listings||0)+Number(row.messages||0)], growth:[`New users by ${periodWord}`,row=>Number(row.users||0)], marketplace:[`New listings by ${periodWord}`,row=>Number(row.listings||0)], engagement:[`Messages by ${periodWord}`,row=>Number(row.messages||0)], geography:['Accounts by city',row=>Number(row.count||0)], revenue:['Revenue series',()=>0] };
     const [trendTitle,metric] = trendMetrics[currentTab] || trendMetrics.overview;
     document.querySelector('#section-analytics #activityTrend').parentElement.querySelector('h2').textContent = trendTitle;
-    const source = currentTab === 'geography' ? (data.by_city || []).map(row=>({day:row.city,count:row.count})) : (data.growth || []);
-    const latest = source.slice(-Math.min(source.length, 14));
+    const source = currentTab === 'geography' ? (data.by_city || []).map(row=>({day:row.city,count:row.count})) : bucketPeriodRows(data.growth || []);
+    const maxTrendRows = currentPeriod === 'daily' ? (currentDays <= 7 ? 7 : 30) : 14;
+    const latest = source.slice(-Math.min(source.length, maxTrendRows));
     const max = Math.max(1, ...latest.map(row => metric(row)));
     document.getElementById('activityTrend').innerHTML = currentTab === 'revenue'
       ? '<div class="empty-state">The analytics RPC does not return a daily revenue series.</div>'
@@ -2322,6 +2324,31 @@ function toggleSidebar() {
     if (currentTab === 'overview') renderTopListings(data.top_listings || []);
     document.getElementById('analyticsStatus').style.display = 'none';
     document.getElementById('executiveContent').style.display = 'block';
+  }
+
+  function bucketPeriodRows(rows) {
+    if (currentPeriod === 'daily') return rows;
+    const buckets = new Map();
+    const metrics = ['users', 'listings', 'messages', 'messages_received', 'searches', 'product_selections'];
+    for (const row of rows) {
+      const date = new Date(`${row.day}T00:00:00Z`);
+      if (Number.isNaN(date.getTime())) continue;
+      let key;
+      let label;
+      if (currentPeriod === 'monthly') {
+        key = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+        label = new Intl.DateTimeFormat(undefined, { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(date);
+      } else {
+        const weekStart = new Date(date);
+        weekStart.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+        key = weekStart.toISOString().slice(0, 10);
+        label = `Week of ${key}`;
+      }
+      if (!buckets.has(key)) buckets.set(key, { day: label, ...Object.fromEntries(metrics.map(metric => [metric, 0])) });
+      const bucket = buckets.get(key);
+      for (const metric of metrics) bucket[metric] += Number(row[metric] || 0);
+    }
+    return [...buckets.values()];
   }
 
   async function loadWhatsappStats() {
@@ -2902,7 +2929,10 @@ function toggleSidebar() {
     ).join('');
 
     const daily = data.daily || [];
-    const dailySlice = daily.slice(-Math.min(daily.length, 14));
+    const periodRows = bucketPeriodRows(daily);
+    document.querySelector('#section-whatsapp .overview-card h2').textContent = `Activity by ${currentPeriod === 'monthly' ? 'month' : currentPeriod === 'weekly' ? 'week' : 'day'}`;
+    const maxTrendRows = currentPeriod === 'daily' ? (currentDays <= 7 ? 7 : 30) : 14;
+    const dailySlice = periodRows.slice(-Math.min(periodRows.length, maxTrendRows));
     const max = Math.max(1, ...dailySlice.map(row => Number(row.messages_received || 0) + Number(row.searches || 0) + Number(row.product_selections || 0)));
     document.getElementById('whatsappTrend').innerHTML = dailySlice.length ? dailySlice.map(row => {
       const count = Number(row.messages_received || 0) + Number(row.searches || 0) + Number(row.product_selections || 0);

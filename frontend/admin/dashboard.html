@@ -1367,6 +1367,7 @@
         <select class="filter-select" id="adminAccessStatus" onchange="adminAccessPage=0;loadAdminAccessReview()">
           <option value="all">All grants</option><option value="unreviewed">Unreviewed or changed</option><option value="review_due">Review overdue (90+ days)</option><option value="expired">Expired</option><option value="expiring">Expires within 30 days</option><option value="scheduled">Later expiry</option><option value="ongoing">No expiry</option>
         </select>
+        <button class="refresh-btn" onclick="exportAdminAccessReview()">Export CSV</button>
         <button class="refresh-btn" onclick="adminAccessPage=0;loadAdminAccessReview()">Refresh</button>
       </div>
       <table><thead><tr><th>Administrator</th><th>Department</th><th>Permissions</th><th>Expires</th><th>Grant status</th><th>Last reviewed</th><th>Review action</th></tr></thead>
@@ -1913,7 +1914,12 @@ function debounceWorkItemSearch() {
 function workItemPage(direction) { workItemsCurrentPage = Math.max(0, workItemsCurrentPage + direction); loadWorkItems(); }
 function statusLabel(value) { return String(value || 'open').replace('_', ' '); }
 function downloadCsv(filename, headers, rows) {
-  const csv = [headers, ...rows].map(row => row.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const csvCell = value => {
+    let text = String(value ?? '');
+    if (/^[=+@\-\t\r]/.test(text)) text = "'" + text;
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
   link.download = filename;
@@ -3616,6 +3622,23 @@ async function reviewAdminAccess(adminId, department, decision) {
   if (!result?.ok) { showToast(result?.error || 'Could not record access review', 'error'); return; }
   showToast(decision === 'revoke' ? 'Access revoked and review recorded' : 'Access retained and review recorded');
   await loadAdmins();
+}
+async function exportAdminAccessReview() {
+  const result = await rpc('mcc_export_admin_access_review', {
+    p_token: token,
+    p_status: document.getElementById('adminAccessStatus')?.value || 'all',
+    p_search: document.getElementById('adminAccessSearch')?.value.trim() || '',
+  });
+  if (!result?.ok) { showToast(result?.error || 'Could not export access review', 'error'); return; }
+  const rows = result.rows || [];
+  if (!rows.length) { showToast('No matching department grants to export', 'error'); return; }
+  downloadCsv('metups-admin-access-review-' + new Date().toISOString().slice(0, 10) + '.csv',
+    ['Administrator', 'Email', 'Department', 'Permissions', 'Grant status', 'Expires at', 'Review status', 'Reviewed at', 'Reviewed by', 'Decision', 'Reason'],
+    rows.map(row => [row.admin_name, row.email, row.department,
+      ['read', 'create', 'update', 'delete'].filter(key => row['can_' + key]).join('; '),
+      row.access_state, row.expires_at, row.review_state, row.reviewed_at,
+      row.reviewer_name, row.decision, row.reason]));
+  showToast(result.export_limited ? 'Exported the first 10,000 matching grants' : 'Access review CSV exported', result.export_limited ? 'error' : 'success');
 }
 async function loadAdminAccessHistory() {
   const body = document.getElementById('adminAccessHistoryBody');

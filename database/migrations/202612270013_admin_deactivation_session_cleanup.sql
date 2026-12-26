@@ -11,6 +11,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS mcc_admin_deactivation_revoke_sessions ON public.admin_users;
 DROP TRIGGER IF EXISTS mcc_admin_deactivation_revoke_sessions ON public.profiles;
 CREATE TRIGGER mcc_admin_deactivation_revoke_sessions
 AFTER UPDATE OF admin_role ON public.profiles

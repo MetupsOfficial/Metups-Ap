@@ -1356,6 +1356,7 @@
       </table>
     </div>
     <div class="table-card" style="margin-top:20px">
+      <div class="kpi-grid" id="adminAccessSummary" style="padding:16px 16px 0;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"></div>
       <div class="table-header"><h3>Department access review</h3>
         <input class="search-input" id="adminAccessSearch" type="search" placeholder="Search admin or department" onkeydown="if(event.key==='Enter'){adminAccessPage=0;loadAdminAccessReview()}">
         <select class="filter-select" id="adminAccessStatus" onchange="adminAccessPage=0;loadAdminAccessReview()">
@@ -3550,6 +3551,12 @@ async function loadAdminAccessReview() {
     body.innerHTML = `<tr><td colspan="6" class="empty-state">${esc(result?.error || 'Could not load access review')}</td></tr>`;
     return;
   }
+  const summary = result.summary || {};
+  document.getElementById('adminAccessSummary').innerHTML = [
+    ['Department grants', summary.total || 0], ['Expired', summary.expired || 0],
+    ['Expiring in 30 days', summary.expiring || 0], ['Scheduled', summary.scheduled || 0],
+    ['Ongoing', summary.ongoing || 0],
+  ].map(([label, value]) => `<div class="kpi-card"><div class="kpi-label">${label}</div><div class="kpi-value">${fmt(value)}</div></div>`).join('');
   const rows = result.rows || [];
   body.innerHTML = rows.length ? rows.map(row => {
     const status = row.state === 'expired' ? 'Expired' : row.state === 'expiring' ? 'Expires soon' : row.state === 'scheduled' ? 'Scheduled' : 'Ongoing';

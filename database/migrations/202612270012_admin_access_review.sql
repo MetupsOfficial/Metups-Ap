@@ -14,6 +14,7 @@ DECLARE
   v_admin record;
   v_total integer;
   v_rows jsonb;
+  v_summary jsonb;
   v_status text := COALESCE(NULLIF(p_status, ''), 'all');
   v_search text := lower(btrim(COALESCE(p_search, '')));
 BEGIN
@@ -42,6 +43,27 @@ BEGIN
   )
   SELECT count(*) INTO v_total FROM grants
   WHERE v_status = 'all' OR access_state = v_status;
+
+  WITH grants AS (
+    SELECT mp.expires_at,
+      CASE
+        WHEN mp.expires_at IS NULL THEN 'ongoing'
+        WHEN mp.expires_at <= now() THEN 'expired'
+        WHEN mp.expires_at <= now() + interval '30 days' THEN 'expiring'
+        ELSE 'scheduled'
+      END AS access_state
+    FROM public.mcc_admin_permissions mp
+    JOIN public.profiles p ON p.id = mp.admin_id
+    WHERE p.admin_role IS NOT NULL
+  )
+  SELECT jsonb_build_object(
+    'total', count(*),
+    'expired', count(*) FILTER (WHERE access_state = 'expired'),
+    'expiring', count(*) FILTER (WHERE access_state = 'expiring'),
+    'scheduled', count(*) FILTER (WHERE access_state = 'scheduled'),
+    'ongoing', count(*) FILTER (WHERE access_state = 'ongoing')
+  ) INTO v_summary
+  FROM grants;
 
   WITH grants AS (
     SELECT mp.admin_id, p.full_name, p.email, mp.department,
@@ -80,7 +102,8 @@ BEGIN
     LIMIT 50 OFFSET GREATEST(COALESCE(p_page, 0), 0) * 50
   ) page;
 
-  RETURN jsonb_build_object('ok', true, 'rows', v_rows, 'total', v_total, 'page', GREATEST(COALESCE(p_page, 0), 0), 'page_size', 50);
+  RETURN jsonb_build_object('ok', true, 'rows', v_rows, 'total', v_total, 'summary', v_summary,
+                            'page', GREATEST(COALESCE(p_page, 0), 0), 'page_size', 50);
 END;
 $$;
 

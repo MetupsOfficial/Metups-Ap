@@ -1345,6 +1345,7 @@
         <select class="filter-select" id="adminDirectoryStatus" onchange="adminDirectoryPage=0;loadAdmins()"><option value="all">All statuses</option><option value="active">Active · login under 90 days</option><option value="dormant">Dormant · no login in 90 days</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select>
         <select class="filter-select" id="adminDirectoryRole" onchange="adminDirectoryPage=0;loadAdmins()"><option value="">All roles</option><option value="0">Super Admin</option><option value="1">Admin</option><option value="2">Moderator</option><option value="3">Analyst</option></select>
         <button class="refresh-btn" onclick="adminDirectoryPage=0;loadAdmins()">Search</button>
+        <button class="refresh-btn" id="adminDirectoryExportBtn" onclick="exportAdminDirectory()">Export CSV</button>
         <button class="refresh-btn" id="newAdminBtn" onclick="openCreateAdminModal()" style="color:var(--teal)">
           + New Admin
         </button>
@@ -3550,6 +3551,7 @@ let adminAccessCycles = [];
 let adminAccessCycleReportPage = 0;
 async function loadAdmins() {
   document.getElementById('newAdminBtn').style.display = adminInfo.role === 0 ? '' : 'none';
+  document.getElementById('adminDirectoryExportBtn').style.display = adminInfo.role === 0 ? '' : 'none';
   const roleValue = document.getElementById('adminDirectoryRole')?.value || '';
   const data = await rpc('mcc_admin_directory', {
     p_token: token,
@@ -3594,6 +3596,24 @@ async function loadAdmins() {
   document.getElementById('adminDirectoryPrev').disabled = adminDirectoryPage <= 0;
   document.getElementById('adminDirectoryNext').disabled = adminDirectoryPage + 1 >= pages;
   if (canManageAdminAccess) await Promise.all([loadAdminAccessCycles(), loadAdminAccessReview(), loadAdminAccessHistory()]);
+}
+async function exportAdminDirectory() {
+  const roleValue = document.getElementById('adminDirectoryRole')?.value || '';
+  const result = await rpc('mcc_export_admin_directory', {
+    p_token: token,
+    p_search: document.getElementById('adminDirectorySearch')?.value.trim() || '',
+    p_status: document.getElementById('adminDirectoryStatus')?.value || 'all',
+    p_role: roleValue === '' ? null : Number(roleValue),
+  });
+  if (!result?.ok) { showToast(result?.error || 'Could not export administrator directory', 'error'); return; }
+  const rows = result.admins || [];
+  if (!rows.length) { showToast('No matching administrator accounts to export', 'error'); return; }
+  const status = row => row.is_suspended ? 'Suspended' : row.can_reactivate ? 'Inactive' : row.is_dormant ? 'Dormant' : 'Active';
+  const fmtDate = value => value ? new Date(value).toLocaleString() : '';
+  downloadCsv('metups-admin-directory-' + new Date().toISOString().slice(0, 10) + '.csv',
+    ['Name', 'Email', 'Role', 'Status', 'Last Admin Login', 'Created'],
+    rows.map(row => [row.name, row.email, ROLES[row.role] || row.role, status(row), fmtDate(row.last_login_at), fmtDate(row.created_at)]));
+  showToast(result.export_limited ? 'Exported the first 10,000 matching accounts' : 'Administrator directory CSV exported', result.export_limited ? 'error' : 'success');
 }
 async function loadAdminAccessCycles() {
   const select = document.getElementById('adminAccessCycleSelect');

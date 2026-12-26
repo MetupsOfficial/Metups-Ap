@@ -3506,7 +3506,7 @@ async function loadAdmins() {
           '<option value="2"' + (a.role==2?' selected':'') + '>Moderator</option>' +
           '<option value="3"' + (a.role==3?' selected':'') + '>Analyst</option>' +
         '</select> ' +
-        '<button class="action-btn danger" onclick="deactivateAdmin(\'' + a.id + '\')">Remove</button>'
+        (a.is_active ? '<button class="action-btn danger" onclick="deactivateAdmin(\'' + a.id + '\')">Deactivate</button>' : '')
       : '';
     const sessionsButton = canManageAdminAccess
       ? '<button class="action-btn" onclick="openAdminSessions(\'' + a.id + '\')">Sessions</button>'
@@ -3568,11 +3568,11 @@ async function changeRole(adminId, newRole) {
   if (res.ok) { showToast('Role updated; its access preset was applied'); loadAdmins(); } else { showToast(res.error, 'error'); loadAdmins(); }
 }
 async function deactivateAdmin(adminId) {
-  if (!confirm('Remove this admin account?')) return;
+  if (!confirm('Deactivate this admin account? Its active dashboard sessions will be revoked immediately.')) return;
   const reason = accessChangeReason('remove administrator access');
   if (!reason) return;
   const res = await rpc('admin_manage_admins', { p_token: token, p_action: 'deactivate', p_target: { id: adminId, reason } });
-  if (res.ok) { showToast('Admin removed'); loadAdmins(); } else showToast(res.error, 'error');
+  if (res.ok) { showToast('Admin deactivated and sessions revoked'); loadAdmins(); } else showToast(res.error, 'error');
 }
 function accessChangeReason(action) {
   const reason = window.prompt('Enter why you need to ' + action + ' (at least 8 characters):');

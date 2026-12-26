@@ -3188,7 +3188,10 @@ function toggleSidebar() {
       ['Pending payments', q.pending_payments],
       ['Payments pending over 30 min', q.overdue_payments],
       ['Urgent support cases', q.urgent_support_cases],
-      ['Pending content flags', q.pending_flags]
+      ['Unassigned support cases', q.unassigned_support_cases],
+      ['Unresolved support cases over 24 hours', q.support_cases_over_24h],
+      ['Pending content flags', q.pending_flags],
+      ['Flags pending over 24 hours', q.flags_over_24h]
     ];
     document.getElementById('healthQueues').innerHTML = queueMetrics.map(([label, value]) => {
       const restricted = value == null;

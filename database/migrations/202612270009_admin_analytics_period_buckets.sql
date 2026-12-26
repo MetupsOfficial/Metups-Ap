@@ -1,5 +1,5 @@
 -- Keep executive analytics range buckets consistent with the dashboard controls
--- and return the actual highest-volume listing categories.
+-- and return accurate category and geography summaries.
 CREATE OR REPLACE FUNCTION public.admin_get_analytics(
   p_token text,
   p_days integer DEFAULT 30
@@ -8,6 +8,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_result jsonb;
   v_by_category jsonb;
+  v_cities_with_accounts integer;
+  v_accounts_with_city integer;
 BEGIN
   IF NOT public.mcc_can_access(p_token, 'executive', 'read') THEN
     RETURN jsonb_build_object('ok', false, 'error', 'Executive dashboard access required');
@@ -29,7 +31,16 @@ BEGIN
     LIMIT 10
   ) q;
 
-  RETURN jsonb_set(v_result, '{by_category}', v_by_category, true);
+  SELECT count(DISTINCT NULLIF(btrim(city), '')),
+         count(*) FILTER (WHERE NULLIF(btrim(city), '') IS NOT NULL)
+    INTO v_cities_with_accounts, v_accounts_with_city
+  FROM public.profiles;
+
+  v_result := jsonb_set(v_result, '{by_category}', v_by_category, true);
+  RETURN jsonb_set(v_result, '{city_summary}', jsonb_build_object(
+    'cities_with_accounts', COALESCE(v_cities_with_accounts, 0),
+    'accounts_with_city', COALESCE(v_accounts_with_city, 0)
+  ), true);
 END;
 $$;
 

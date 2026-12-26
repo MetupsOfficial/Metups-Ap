@@ -2273,16 +2273,17 @@ function toggleSidebar() {
   function renderExecutiveOverview(data) {
     const k = data.kpis || {};
     const titles = { overview:'Executive overview', growth:'Growth', marketplace:'Marketplace', engagement:'Engagement', geography:'Geography', revenue:'Revenue' };
-    const descriptions = { overview:'Core marketplace activity and current platform signals.', growth:'Signup and listing activity over the selected period.', marketplace:'Supply, sales, and the current category mix.', engagement:'Message activity and seller journey signals.', geography:'Where Metups accounts are based.', revenue:'Sold item value and clearly marked fee projections.' };
+    const descriptions = { overview:'Core marketplace activity and current platform signals.', growth:'Signup and listing activity over the selected period.', marketplace:'Supply, sales, and the current category mix.', engagement:'Message activity and seller journey signals.', geography:'All-time account location coverage and top cities.', revenue:'All-time sold item value and clearly marked fee projections.' };
     document.querySelector('#section-analytics .admin-page-head h1').textContent = titles[currentTab] || titles.overview;
     document.querySelector('#section-analytics .admin-page-head p').textContent = descriptions[currentTab] || descriptions.overview;
+    document.querySelector('#section-analytics .range-tabs').style.display = ['geography', 'revenue'].includes(currentTab) ? 'none' : '';
     const cardsByTab = {
       overview: [['Total users',k.total_users],['Active listings',k.active_listings],['Items sold',k.items_sold],['Messages',k.total_messages],['Conversion',`${Number(k.conversion_rate || 0).toFixed(1)}%`],['Pending flags',k.pending_flags]],
       growth: [['All users',k.total_users],['New users',k.new_users_period],['Previous period',k.prev_users_period],['Signups this week',k.week_signups],['New listings',k.new_listings_period],['Previous listings',k.prev_listings_period]],
       marketplace: [['Active listings',k.active_listings],['Total listings',k.total_listings],['Items sold',k.items_sold],['Sell-through',`${Number(k.conversion_rate || 0).toFixed(1)}%`],['Pending flags',k.pending_flags]],
       engagement: [['Total messages',k.total_messages],['Registered users',k.total_users],['Active listings',k.active_listings],['Seller conversations',data.funnel?.got_message],['Items sold',k.items_sold]],
-      geography: [['Cities with accounts',(data.by_city || []).length],['Accounts represented',(data.by_city || []).reduce((sum,row)=>sum+Number(row.count||0),0)],['Total users',k.total_users]],
-      revenue: [['Sold item value',fmtUSD(k.total_sold_value)],['Items sold',k.items_sold],['Average sold item',fmtUSD(k.items_sold ? Number(k.total_sold_value || 0)/Number(k.items_sold) : 0)],['Projected 3% fee',fmtUSD(Number(k.total_sold_value || 0)*FEE_RATE)]],
+      geography: [['Cities with accounts',data.city_summary?.cities_with_accounts ?? (data.by_city || []).length],['Accounts with a city',data.city_summary?.accounts_with_city ?? (data.by_city || []).reduce((sum,row)=>sum+Number(row.count||0),0)],['Total users',k.total_users]],
+      revenue: [['All-time sold item value',fmtUSD(k.total_sold_value)],['All-time items sold',k.items_sold],['Average sold item',fmtUSD(k.items_sold ? Number(k.total_sold_value || 0)/Number(k.items_sold) : 0)],['Projected lifetime 3% fee',fmtUSD(Number(k.total_sold_value || 0)*FEE_RATE)]],
     };
     const cards = cardsByTab[currentTab] || cardsByTab.overview;
     document.getElementById('kpiGrid').innerHTML = cards.map(([label,value]) => `<article class="kpi-card"><div class="kpi-label">${esc(label)}</div><div class="kpi-value">${esc(String(value ?? 0))}</div></article>`).join('');
@@ -2303,7 +2304,7 @@ function toggleSidebar() {
     const snapshot = currentTab === 'growth'
       ? [['New users',fmt(k.new_users_period)],['Previous users',fmt(k.prev_users_period)],['New listings',fmt(k.new_listings_period)],['Previous listings',fmt(k.prev_listings_period)]]
       : currentTab === 'revenue'
-        ? [['Sold item value',fmtUSD(k.total_sold_value)],['Projected fee rate','3%'],['Projected fee',fmtUSD(Number(k.total_sold_value||0)*FEE_RATE)],['Projection status','Estimate only']]
+        ? [['All-time sold item value',fmtUSD(k.total_sold_value)],['Projected fee rate','3%'],['Projected lifetime fee',fmtUSD(Number(k.total_sold_value||0)*FEE_RATE)],['Projection status','Estimate only']]
         : [['Top city',(data.by_city||[])[0]?.city||'—'],['Accounts there',fmt((data.by_city||[])[0]?.count)],['Pending flags',fmt(k.pending_flags)],['Sold items',fmt(k.items_sold)]];
     document.querySelector('#section-analytics #marketSnapshot').parentElement.querySelector('h2').textContent = currentTab === 'growth' ? 'Period comparison' : currentTab === 'revenue' ? 'Revenue basis' : 'Marketplace snapshot';
     document.getElementById('marketSnapshot').innerHTML = snapshot.map(([label,value]) => `<div class="overview-list-row"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
@@ -2311,7 +2312,7 @@ function toggleSidebar() {
     const cityRows = data.by_city || [];
     const useCities = currentTab === 'geography';
     const breakdown = useCities ? cityRows : categories;
-    document.querySelector('#section-analytics #categorySnapshot').parentElement.querySelector('h2').textContent = useCities ? 'Accounts by city' : 'Listings by category';
+    document.querySelector('#section-analytics #categorySnapshot').parentElement.querySelector('h2').textContent = useCities ? 'Top cities by accounts' : 'Listings by category';
     document.getElementById('categorySnapshot').innerHTML = breakdown.length ? breakdown.slice(0,10).map(row => `<div class="overview-list-row"><span>${esc(useCities ? row.city || 'Unknown' : row.category || 'Other')}</span><strong>${fmt(row.count)}</strong></div>`).join('') : '<div class="empty-state">No breakdown data yet.</div>';
     const funnel = data.funnel || {};
     const funnelRows = currentTab === 'revenue'
@@ -3151,17 +3152,42 @@ function toggleSidebar() {
 
   function exportCSV() {
     if (!analyticsData) return;
-    const growth = analyticsData.growth || [];
-    const rows   = [
-      ['Day','New Users','New Listings','Messages'],
-      ...growth.map(d => [d.day || d.period, d.users, d.listings, d.messages]),
-    ];
-    const csv  = rows.map(r => r.join(',')).join('\n');
+    const tabNames = { overview:'Executive overview', growth:'Growth', marketplace:'Marketplace', engagement:'Engagement', geography:'Geography', revenue:'Revenue' };
+    const scope = currentTab === 'geography' ? 'Account location counts are all-time; the range does not filter them.' : currentTab === 'revenue' ? 'Revenue values are all-time estimates; daily revenue data is unavailable.' : 'Range applies to trend rows; KPI cards are all-time where labeled.';
+    const selectedRange = ['geography', 'revenue'].includes(currentTab) ? 'Not applicable (all-time data)' : `${currentDays} days`;
+    const rows = [['Report', tabNames[currentTab] || 'Executive overview'], ['Selected range', selectedRange], ['Scope', scope], [], ['Metric', 'Value']];
+    document.querySelectorAll('#kpiGrid .kpi-card').forEach(card => {
+      rows.push([card.querySelector('.kpi-label')?.textContent || '', card.querySelector('.kpi-value')?.textContent || '']);
+    });
+    rows.push([]);
+    if (currentTab === 'geography') {
+      rows.push(['City', 'Accounts'], ...(analyticsData.by_city || []).map(city => [city.city || 'Unknown', city.count]));
+    } else if (currentTab === 'revenue') {
+      rows.push(['Detail', 'Value'], ['Daily revenue series', 'Not available; revenue cards show all-time values']);
+    } else {
+      const metricByTab = { overview:['Events', row=>Number(row.users||0)+Number(row.listings||0)+Number(row.messages||0)], growth:['New users', row=>Number(row.users||0)], marketplace:['New listings', row=>Number(row.listings||0)], engagement:['Messages', row=>Number(row.messages||0)] };
+      const [metricLabel, metric] = metricByTab[currentTab] || metricByTab.overview;
+      rows.push(['Period', metricLabel], ...bucketPeriodRows(analyticsData.growth || []).map(row => [row.day || '', metric(row)]));
+    }
+    if (currentTab === 'overview' || currentTab === 'marketplace') {
+      rows.push([], ['Category', 'Active listings'], ...(analyticsData.by_category || []).map(category => [category.category || 'Other', category.count]));
+    }
+    if (currentTab === 'overview' && analyticsData.top_listings?.length) {
+      rows.push([], ['Top listing', 'Category', 'Price', 'City', 'Views', 'Days listed', 'Has messages'],
+        ...analyticsData.top_listings.map(listing => [listing.title, listing.category, listing.price, listing.city, listing.views, listing.days_listed, listing.has_messages ? 'Yes' : 'No']));
+    }
+    const csvCell = value => {
+      let cell = String(value ?? '');
+      if (/^[=+\-@]/.test(cell)) cell = "'" + cell;
+      return '"' + cell.replace(/"/g, '""') + '"';
+    };
+    const csv  = rows.map(row => row.map(csvCell).join(',')).join('\n');
     const blob = new Blob([csv], { type:'text/csv' });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
     a.href     = url;
-    a.download = `metups-analytics-${new Date().toISOString().slice(0,10)}.csv`;
+    const rangeSuffix = ['geography', 'revenue'].includes(currentTab) ? 'all-time' : `${currentDays}d`;
+    a.download = `metups-${currentTab}-analytics-${rangeSuffix}-${new Date().toISOString().slice(0,10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('CSV downloaded');
@@ -3169,18 +3195,16 @@ function toggleSidebar() {
 
   async function exportPDF() {
     if (!analyticsData) return;
-    const k  = analyticsData.kpis;
+    const tabNames = { overview:'Executive overview', growth:'Growth', marketplace:'Marketplace', engagement:'Engagement', geography:'Geography', revenue:'Revenue' };
+    const scope = currentTab === 'geography' ? 'Account location counts are all-time; the range does not filter them.' : currentTab === 'revenue' ? 'Revenue values are all-time estimates; daily revenue data is unavailable.' : 'Range applies to trend rows; KPI cards are all-time where labeled.';
     const sd = analyticsData.by_category || [];
     const cp = analyticsData.by_city || [];
 
     const css = 'body{font-family:-apple-system,sans-serif;color:#111;padding:40px;max-width:900px;margin:0 auto}h1{font-size:1.6rem;margin-bottom:4px}.sub{color:#666;font-size:.85rem;margin-bottom:32px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px}.kpi{background:#f8f9fa;border-radius:10px;padding:16px}.kl{font-size:.65rem;text-transform:uppercase;color:#888;margin-bottom:6px}.kv{font-size:1.4rem;font-weight:800}h2{font-size:1rem;margin:28px 0 12px;border-bottom:2px solid #eee;padding-bottom:8px}table{width:100%;border-collapse:collapse;font-size:.82rem}th{text-align:left;padding:8px 10px;background:#f0f0f0;font-size:.68rem;text-transform:uppercase}td{padding:8px 10px;border-bottom:1px solid #eee}.foot{margin-top:40px;font-size:.72rem;color:#888;text-align:center}';
 
-    const kpiCards = [
-      ['Total Users',fmt(k.total_users)],['Active Listings',fmt(k.active_listings)],
-      ['Items Sold',fmt(k.items_sold)],['Sold Item Value',fmtUSD(k.total_sold_value)],
-      ['Conversion Rate',Number(k.conversion_rate||0).toFixed(1)+'%'],['Projected Fee Estimate (3%)',fmtUSD(Number(k.total_sold_value||0)*FEE_RATE)],
-      ['Total Messages',fmt(k.total_messages)],['Pending Flags',fmt(k.pending_flags)],
-    ].map(function(x){return '<div class="kpi"><div class="kl">'+x[0]+'</div><div class="kv">'+x[1]+'</div></div>';}).join('');
+    const kpiCards = [...document.querySelectorAll('#kpiGrid .kpi-card')].map(function(card){
+      return '<div class="kpi"><div class="kl">'+esc(card.querySelector('.kpi-label')?.textContent || '')+'</div><div class="kv">'+esc(card.querySelector('.kpi-value')?.textContent || '')+'</div></div>';
+    }).join('');
 
     const sdRows = sd.map(function(c){
       return '<tr><td>'+esc(c.category)+'</td><td>'+fmt(c.count)+'</td></tr>';
@@ -3189,19 +3213,37 @@ function toggleSidebar() {
     const cityRows = cp.slice(0,10).map(function(c){
       return '<tr><td>'+esc(c.city)+'</td><td>'+fmt(c.count)+'</td></tr>';
     }).join('');
+    const topListingRows = (analyticsData.top_listings || []).map(function(listing){
+      return '<tr><td>'+esc(listing.title)+'</td><td>'+esc(listing.category || '—')+'</td><td>'+fmt(listing.views)+'</td></tr>';
+    }).join('');
+
+    let detailSection;
+    if (currentTab === 'geography') {
+      detailSection = '<h2>Top cities by accounts</h2><table><thead><tr><th>City</th><th>Accounts</th></tr></thead><tbody>'+cityRows+'</tbody></table>';
+    } else if (currentTab === 'revenue') {
+      detailSection = '<h2>Revenue reporting note</h2><p>Daily revenue data is not available. Revenue cards above show all-time sold item values and an estimated fee projection.</p>';
+    } else if (currentTab === 'overview') {
+      detailSection = '<h2>Listings by category</h2><table><thead><tr><th>Category</th><th>Listings</th></tr></thead><tbody>'+sdRows+'</tbody></table><h2>Top listings by views</h2><table><thead><tr><th>Listing</th><th>Category</th><th>Views</th></tr></thead><tbody>'+topListingRows+'</tbody></table>';
+    } else if (currentTab === 'marketplace') {
+      detailSection = '<h2>Active listings by category</h2><table><thead><tr><th>Category</th><th>Listings</th></tr></thead><tbody>'+sdRows+'</tbody></table>';
+    } else {
+      const metricByTab = { growth:['New users',row=>Number(row.users||0)], marketplace:['New listings',row=>Number(row.listings||0)], engagement:['Messages',row=>Number(row.messages||0)] };
+      const [metricLabel, metric] = metricByTab[currentTab] || metricByTab.growth;
+      const rows = bucketPeriodRows(analyticsData.growth || []).map(row=>'<tr><td>'+esc(row.day || '')+'</td><td>'+fmt(metric(row))+'</td></tr>').join('');
+      detailSection = '<h2>'+metricLabel+' by selected period</h2><table><thead><tr><th>Period</th><th>'+metricLabel+'</th></tr></thead><tbody>'+rows+'</tbody></table>';
+    }
+    const reportTitle = tabNames[currentTab] || tabNames.overview;
+    const reportScopeLine = ['geography', 'revenue'].includes(currentTab) ? scope : `Selected range: ${currentDays} days. ${scope}`;
 
     const doc = [
       '<!DOCTYPE html>',
-      '<html><head><meta charset="UTF-8"><title>Metups Analytics Report</title>',
+      '<html><head><meta charset="UTF-8"><title>Metups '+reportTitle+' Report</title>',
       '<style>'+css+'<\/style><\/head>',
       '<body>',
-      '<h1>Metups Analytics Report</h1>',
-      '<div class="sub">Generated '+new Date().toLocaleString()+' · '+currentDays+'-day period</div>',
+      '<h1>Metups '+reportTitle+' Report</h1>',
+      '<div class="sub">Generated '+new Date().toLocaleString()+' · '+esc(reportScopeLine)+'</div>',
       '<div class="grid">'+kpiCards+'</div>',
-      '<h2>Listings by category</h2>',
-      '<table><thead><tr><th>Category</th><th>Listings</th></tr></thead><tbody>'+sdRows+'</tbody></table>',
-      '<h2>Accounts by city</h2>',
-      '<table><thead><tr><th>City</th><th>Accounts</th></tr></thead><tbody>'+cityRows+'</tbody></table>',
+      detailSection,
       '<div class="foot">Metups Internal Analytics · Confidential · metups.com</div>',
       '<'+'/'+'body><'+'/'+'html>',
     ].join('');

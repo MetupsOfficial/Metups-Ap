@@ -1474,7 +1474,7 @@
     <p>Review active dashboard sessions. Revoking a session takes effect on its next request.</p>
     <div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="action-btn danger" id="revokeAllAdminSessionsBtn" onclick="revokeAdminSessions('revoke_all')">End all sessions</button></div>
     <div id="adminSessionsList" style="max-height:55vh;overflow:auto">Loading sessions…</div>
-    <h4 style="margin:18px 0 8px;color:var(--white)">Recent admin logins</h4>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:18px;margin-bottom:8px"><h4 style="margin:0;color:var(--white)">Recent admin logins</h4><button class="action-btn" onclick="exportAdminLoginHistory()">Export CSV</button></div>
     <div id="adminLoginHistoryList" style="max-height:32vh;overflow:auto">Loading login history…</div>
     <div class="pagination"><span class="page-info" id="adminLoginHistoryPageInfo">—</span><button class="page-btn" id="adminLoginHistoryPrev" onclick="adminLoginHistoryPage=Math.max(0,adminLoginHistoryPage-1);loadAdminLoginHistory()">← Prev</button><button class="page-btn" id="adminLoginHistoryNext" onclick="adminLoginHistoryPage++;loadAdminLoginHistory()">Next →</button></div>
     <div class="modal-actions"><button class="btn-cancel" onclick="closeModal('adminSessionsModal')">Close</button></div>
@@ -3889,6 +3889,18 @@ async function loadAdminLoginHistory() {
   document.getElementById('adminLoginHistoryPageInfo').textContent = `Page ${adminLoginHistoryPage + 1} of ${pages} · ${result.total || 0} logins`;
   document.getElementById('adminLoginHistoryPrev').disabled = adminLoginHistoryPage <= 0;
   document.getElementById('adminLoginHistoryNext').disabled = adminLoginHistoryPage + 1 >= pages;
+}
+async function exportAdminLoginHistory() {
+  if (!selectedSessionAdminId) return;
+  const result = await rpc('mcc_export_admin_login_history', {
+    p_token: token, p_admin_id: selectedSessionAdminId,
+  });
+  if (!result?.ok) { showToast(result?.error || 'Could not export login history', 'error'); return; }
+  const rows = result.rows || [];
+  if (!rows.length) { showToast('No recorded dashboard logins to export', 'error'); return; }
+  downloadCsv('metups-admin-login-history-' + new Date().toISOString().slice(0, 10) + '.csv',
+    ['Administrator', 'Dashboard login time'], rows.map(row => [row.admin_name, row.display_time]));
+  showToast(result.export_limited ? 'Exported the first 10,000 login records' : 'Login history CSV exported', result.export_limited ? 'error' : 'success');
 }
 async function revokeAdminSessions(action, sessionId = null) {
   if (!selectedSessionAdminId) return;

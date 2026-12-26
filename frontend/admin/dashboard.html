@@ -1261,15 +1261,15 @@
         <h3>Cases</h3>
         <input class="search-input" id="supportCaseSearch" type="search" placeholder="Search cases or requesters" onkeydown="if(event.key==='Enter')loadSupportQueue()">
         <select class="filter-select" id="supportCaseStatus" onchange="supportQueuePage=0;loadSupportQueue()">
-          <option value="all">All statuses</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="waiting_on_customer">Waiting on customer</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
+          <option value="all">All statuses</option><option value="over_24h">Unresolved over 24 hours</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="waiting_on_customer">Waiting on customer</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
         </select>
         <select class="filter-select" id="supportCasePriority" onchange="supportQueuePage=0;loadSupportQueue()">
           <option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option>
         </select>
         <select class="filter-select" id="supportCaseAssignee" onchange="supportQueuePage=0;loadSupportQueue()"><option value="">All assignees</option><option value="__mine__">Assigned to me</option></select>
       </div>
-      <table><thead><tr><th>Case</th><th>Requester</th><th>Priority</th><th>Status</th><th>Assigned to</th><th>Updated</th><th>Action</th></tr></thead>
-        <tbody id="supportCasesBody"><tr><td colspan="7" class="empty-state">Loading support cases…</td></tr></tbody></table>
+      <table><thead><tr><th>Case</th><th>Requester</th><th>Priority</th><th>Status</th><th>Assigned to</th><th>Age</th><th>Updated</th><th>Action</th></tr></thead>
+        <tbody id="supportCasesBody"><tr><td colspan="8" class="empty-state">Loading support cases…</td></tr></tbody></table>
       <div class="pagination"><span class="page-info" id="supportCasesPageInfo">—</span><button class="page-btn" id="supportCasesPrev" onclick="supportQueuePage=Math.max(0,supportQueuePage-1);loadSupportQueue()">← Prev</button><button class="page-btn" id="supportCasesNext" onclick="supportQueuePage++;loadSupportQueue()">Next →</button></div>
     </div>
   </div>
@@ -4056,7 +4056,7 @@ let selectedSupportCaseId = null;
 async function loadSupportQueue() {
   const body = document.getElementById('supportCasesBody');
   if (!body) return;
-  body.innerHTML = '<tr><td colspan="7" class="empty-state">Loading support cases…</td></tr>';
+  body.innerHTML = '<tr><td colspan="8" class="empty-state">Loading support cases…</td></tr>';
   document.getElementById('newSupportCaseBtn').style.display = mccCan('customer_success', 'create') ? '' : 'none';
   const selectedAssignee = document.getElementById('supportCaseAssignee').value;
   const data = await rpc('admin_support_list_cases_scoped', {
@@ -4069,7 +4069,7 @@ async function loadSupportQueue() {
     p_mine: selectedAssignee === '__mine__',
   });
   if (!data?.ok) {
-    body.innerHTML = `<tr><td colspan="7" class="empty-state">${esc(data?.error || 'Could not load support cases.')}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="8" class="empty-state">${esc(data?.error || 'Could not load support cases.')}</td></tr>`;
     return;
   }
 
@@ -4091,14 +4091,24 @@ async function loadSupportQueue() {
     <td><span class="badge ${c.priority === 'urgent' || c.priority === 'high' ? 'flagged' : 'active'}">${esc(c.priority)}</span></td>
     <td><span class="badge ${c.status === 'resolved' || c.status === 'closed' ? 'sold' : c.status === 'waiting_on_customer' ? 'flagged' : 'pending'}">${esc(c.status.replaceAll('_', ' '))}</span></td>
     <td>${esc(c.assignee_name || 'Unassigned')}</td>
+    <td style="font-size:.72rem;color:${Date.now() - new Date(c.created_at).getTime() > 86400000 && !['resolved', 'closed'].includes(c.status) ? '#FFB347' : 'var(--text-muted)'}">${formatCaseAge(c.created_at)}</td>
     <td style="font-size:.72rem;color:var(--text-muted)">${esc(new Date(c.updated_at).toLocaleString())}</td>
     <td><button class="action-btn" onclick="openSupportCase('${c.id}')">Open</button>${!c.assigned_to && mccCan('customer_success', 'update') && !['resolved', 'closed'].includes(c.status) ? ` <button class="action-btn" onclick="claimSupportCase('${c.id}')">Claim</button>` : ''}</td>
-  </tr>`).join('') : '<tr><td colspan="7" class="empty-state">No support cases match these filters.</td></tr>';
+  </tr>`).join('') : '<tr><td colspan="8" class="empty-state">No support cases match these filters.</td></tr>';
   const total = Number(data.total) || 0;
   const pageCount = Math.max(1, Math.ceil(total / 30));
   document.getElementById('supportCasesPageInfo').textContent = `${total ? supportQueuePage * 30 + 1 : 0}–${Math.min((supportQueuePage + 1) * 30, total)} of ${total} cases`;
   document.getElementById('supportCasesPrev').disabled = supportQueuePage === 0;
   document.getElementById('supportCasesNext').disabled = supportQueuePage >= pageCount - 1;
+}
+
+function formatCaseAge(createdAt) {
+  const elapsedMs = Date.now() - new Date(createdAt).getTime();
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return '—';
+  const totalHours = Math.floor(elapsedMs / 3600000);
+  if (totalHours < 1) return `${Math.max(1, Math.floor(elapsedMs / 60000))}m`;
+  if (totalHours < 24) return `${totalHours}h`;
+  return `${Math.floor(totalHours / 24)}d ${totalHours % 24}h`;
 }
 
 async function claimSupportCase(caseId) {

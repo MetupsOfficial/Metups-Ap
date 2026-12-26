@@ -3386,18 +3386,30 @@ async function createAdmin() {
   const email = document.getElementById('newAdminEmail').value.trim();
   const role = parseInt(document.getElementById('newAdminRole').value);
   if (!name || !email) { showToast('Name and email are required', 'error'); return; }
-  const res = await rpc('admin_manage_admins', { p_token: token, p_action: 'create', p_target: { name, email, role: role.toString() } });
+  const reason = accessChangeReason('grant administrator access');
+  if (!reason) return;
+  const res = await rpc('admin_manage_admins', { p_token: token, p_action: 'create', p_target: { name, email, role: role.toString(), reason } });
   closeModal('createAdminModal');
   if (res.ok) { showToast('Admin access granted'); loadAdmins(); } else showToast(res.error, 'error');
 }
 async function changeRole(adminId, newRole) {
-  const res = await rpc('admin_manage_admins', { p_token: token, p_action: 'update_role', p_target: { id: adminId, role: newRole } });
+  const reason = accessChangeReason('change this administrator role');
+  if (!reason) { loadAdmins(); return; }
+  const res = await rpc('admin_manage_admins', { p_token: token, p_action: 'update_role', p_target: { id: adminId, role: newRole, reason } });
   if (res.ok) { showToast('Role updated; its access preset was applied'); loadAdmins(); } else { showToast(res.error, 'error'); loadAdmins(); }
 }
 async function deactivateAdmin(adminId) {
   if (!confirm('Remove this admin account?')) return;
-  const res = await rpc('admin_manage_admins', { p_token: token, p_action: 'deactivate', p_target: { id: adminId } });
+  const reason = accessChangeReason('remove administrator access');
+  if (!reason) return;
+  const res = await rpc('admin_manage_admins', { p_token: token, p_action: 'deactivate', p_target: { id: adminId, reason } });
   if (res.ok) { showToast('Admin removed'); loadAdmins(); } else showToast(res.error, 'error');
+}
+function accessChangeReason(action) {
+  const reason = window.prompt('Enter why you need to ' + action + ' (at least 8 characters):');
+  if (reason === null) return '';
+  if (reason.trim().length < 8) { showToast('Enter an access change reason of at least 8 characters', 'error'); return ''; }
+  return reason.trim();
 }
 
 let selectedSessionAdminId = null;
@@ -3456,11 +3468,13 @@ function syncPermissionRow(department) {
   boxes.filter(box => box !== read).forEach(box => { box.disabled = !read.checked; if (!read.checked) box.checked = false; });
 }
 async function saveAdminPermissions() {
+  const reason = accessChangeReason('change department permissions');
+  if (!reason) return;
   const permissions = mccPermissionDepartments.map(([department]) => {
     const value = action => document.querySelector(`[data-permission="${department}"][data-action="${action}"]`)?.checked || false;
     return { department, read: value('read'), create: value('create'), update: value('update'), delete: value('delete') };
   }).filter(permission => permission.read);
-  const result = await rpc('mcc_manage_admin_permissions', { p_token: token, p_admin_id: document.getElementById('permissionAdminId').value, p_permissions: permissions });
+  const result = await rpc('mcc_save_admin_permissions', { p_token: token, p_admin_id: document.getElementById('permissionAdminId').value, p_permissions: permissions, p_reason: reason });
   if (!result?.ok) return showToast(result?.error || 'Could not save MCC access', 'error');
   closeModal('permissionsModal'); showToast('Department access updated');
 }

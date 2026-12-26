@@ -30,11 +30,23 @@ BEGIN
     AND (p_assigned_admin_id IS NULL OR f.assigned_to = p_assigned_admin_id)
     AND (NOT COALESCE(p_unassigned, false) OR f.assigned_to IS NULL);
 
-  SELECT COALESCE(jsonb_agg(row_to_json(q) ORDER BY q.created_at DESC), '[]'::jsonb)
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'id', q.id,
+      'reason', q.reason,
+      'status', q.status,
+      'assigned_to', q.assigned_to,
+      'created_at', q.created_at,
+      'product_title', q.product_title,
+      'product_price', q.product_price,
+      'product_id', q.product_id,
+      'reporter_name', q.reporter_name,
+      'assignee_name', q.assignee_name
+    ) ORDER BY q.created_at_sort DESC), '[]'::jsonb)
     INTO v_flags
   FROM (
     SELECT f.id, f.reason, f.status, f.assigned_to,
       to_char(f.created_at, 'DD Mon YYYY HH24:MI') AS created_at,
+      f.created_at AS created_at_sort,
       p.title AS product_title, p.price AS product_price, p.id AS product_id,
       COALESCE(r.full_name, r.email, 'Account unavailable') AS reporter_name,
       COALESCE(a.full_name, a.email) AS assignee_name

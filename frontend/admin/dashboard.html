@@ -1355,7 +1355,12 @@
     <div class="table-card">
       <div class="table-header">
         <h3>Audit Log</h3>
-        <span style="font-size:.72rem;color:var(--text-muted)">All admin actions</span>
+        <input class="search-input" id="auditSearch" type="search" placeholder="Search admin, target, or details" onkeydown="if(event.key==='Enter'){auditCurrentPage=0;loadAudit()}">
+        <input class="filter-select" id="auditAction" type="search" placeholder="Action contains…" onkeydown="if(event.key==='Enter'){auditCurrentPage=0;loadAudit()}">
+        <label style="font-size:.72rem;color:var(--text-muted)">From <input class="filter-select" id="auditFrom" type="date" onchange="auditCurrentPage=0;loadAudit()"></label>
+        <label style="font-size:.72rem;color:var(--text-muted)">To <input class="filter-select" id="auditTo" type="date" onchange="auditCurrentPage=0;loadAudit()"></label>
+        <button class="refresh-btn" onclick="auditCurrentPage=0;loadAudit()">Search</button>
+        <button class="refresh-btn" onclick="exportAudit()">Export CSV</button>
       </div>
       <table>
         <thead>
@@ -3361,8 +3366,16 @@ async function saveAdminPermissions() {
 
 // ── Audit Log ─────────────────────────────────────────────────────
 function auditPage(dir) { auditCurrentPage = Math.max(0, auditCurrentPage + dir); loadAudit(); }
+function auditFilters() {
+  return {
+    p_search: document.getElementById('auditSearch')?.value.trim() || '',
+    p_action: document.getElementById('auditAction')?.value.trim() || '',
+    p_from: document.getElementById('auditFrom')?.value || null,
+    p_to: document.getElementById('auditTo')?.value || null
+  };
+}
 async function loadAudit() {
-  const data = await rpc('admin_get_audit', { p_token: token, p_page: auditCurrentPage });
+  const data = await rpc('admin_search_audit', { p_token: token, ...auditFilters(), p_page: auditCurrentPage, p_export: false });
   if (!data.ok) { document.getElementById('auditBody').innerHTML = `<tr><td colspan="6" class="empty-state">${esc(data.error || 'Could not load audit entries.')}</td></tr>`; showToast(data.error, 'error'); return; }
   const total = parseInt(data.total) || 0;
   const pages = Math.ceil(total / 50);
@@ -3378,11 +3391,33 @@ async function loadAudit() {
       <td style="font-weight:600;color:var(--white)">${esc(l.admin||'—')}</td>
       <td><code style="font-size:.72rem;background:rgba(255,255,255,.06);padding:2px 6px;border-radius:4px">${esc(l.action)}</code></td>
       <td style="font-size:.72rem;color:var(--text-muted)">${esc(l.target||'—')}</td>
-      <td style="font-size:.72rem;color:var(--text-muted);max-width:180px;overflow:hidden;text-overflow:ellipsis">
-        ${l.details ? JSON.stringify(l.details).slice(0,60) : '—'}</td>
+      <td title="${esc(l.details ? JSON.stringify(l.details) : '')}" style="font-size:.72rem;color:var(--text-muted);max-width:180px;overflow:hidden;text-overflow:ellipsis">
+        ${l.details ? esc(JSON.stringify(l.details).slice(0,100)) : '—'}</td>
       <td style="font-size:.72rem;color:var(--text-muted)">${esc(l.ip||'—')}</td>
       <td style="font-size:.72rem;color:var(--text-muted)">${esc(l.time)}</td>
     </tr>`).join('');
+}
+
+async function exportAudit() {
+  const data = await rpc('admin_search_audit', { p_token: token, ...auditFilters(), p_page: 0, p_export: true });
+  if (!data?.ok) { showToast(data?.error || 'Could not export audit log', 'error'); return; }
+  const logs = data.logs || [];
+  if (!logs.length) { showToast('No matching audit entries to export', 'error'); return; }
+  const columns = ['admin', 'action', 'target', 'details', 'ip', 'time'];
+  const csvCell = value => {
+    let text = String(value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : value);
+    if (/^[=+@\-\t\r]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
+  const csv = [columns.join(','), ...logs.map(row => columns.map(column => csvCell(row[column])).join(','))].join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'metups-audit-' + new Date().toISOString().slice(0, 10) + '.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  if (data.export_limited) showToast('Exported the first 10,000 matching entries', 'error');
+  else showToast('Audit CSV exported');
 }
 
 

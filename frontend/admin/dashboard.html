@@ -1266,7 +1266,7 @@
         <select class="filter-select" id="supportCasePriority" onchange="supportQueuePage=0;loadSupportQueue()">
           <option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option>
         </select>
-        <select class="filter-select" id="supportCaseAssignee" onchange="supportQueuePage=0;loadSupportQueue()"><option value="">All assignees</option></select>
+        <select class="filter-select" id="supportCaseAssignee" onchange="supportQueuePage=0;loadSupportQueue()"><option value="">All assignees</option><option value="__mine__">Assigned to me</option></select>
       </div>
       <table><thead><tr><th>Case</th><th>Requester</th><th>Priority</th><th>Status</th><th>Assigned to</th><th>Updated</th><th>Action</th></tr></thead>
         <tbody id="supportCasesBody"><tr><td colspan="7" class="empty-state">Loading support cases…</td></tr></tbody></table>
@@ -4058,13 +4058,15 @@ async function loadSupportQueue() {
   if (!body) return;
   body.innerHTML = '<tr><td colspan="7" class="empty-state">Loading support cases…</td></tr>';
   document.getElementById('newSupportCaseBtn').style.display = mccCan('customer_success', 'create') ? '' : 'none';
-  const data = await rpc('admin_support_list_cases', {
+  const selectedAssignee = document.getElementById('supportCaseAssignee').value;
+  const data = await rpc('admin_support_list_cases_scoped', {
     p_token: token,
     p_search: document.getElementById('supportCaseSearch').value.trim(),
     p_status: document.getElementById('supportCaseStatus').value,
     p_priority: document.getElementById('supportCasePriority').value,
     p_page: supportQueuePage,
-    p_assigned_admin_id: document.getElementById('supportCaseAssignee').value || null,
+    p_assigned_admin_id: selectedAssignee && selectedAssignee !== '__mine__' ? selectedAssignee : null,
+    p_mine: selectedAssignee === '__mine__',
   });
   if (!data?.ok) {
     body.innerHTML = `<tr><td colspan="7" class="empty-state">${esc(data?.error || 'Could not load support cases.')}</td></tr>`;
@@ -4074,8 +4076,8 @@ async function loadSupportQueue() {
   supportCaseAssignees = data.assignees || [];
   const assigneeFilter = document.getElementById('supportCaseAssignee');
   const previousAssignee = assigneeFilter.value;
-  assigneeFilter.innerHTML = '<option value="">All assignees</option>' + supportCaseAssignees.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
-  assigneeFilter.value = supportCaseAssignees.some(a => a.id === previousAssignee) ? previousAssignee : '';
+  assigneeFilter.innerHTML = '<option value="">All assignees</option><option value="__mine__">Assigned to me</option>' + supportCaseAssignees.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  assigneeFilter.value = previousAssignee === '__mine__' || supportCaseAssignees.some(a => a.id === previousAssignee) ? previousAssignee : '';
   const summary = data.summary || {};
   document.getElementById('supportQueueKpis').innerHTML = [
     ['Open', summary.open || 0], ['In progress', summary.in_progress || 0],

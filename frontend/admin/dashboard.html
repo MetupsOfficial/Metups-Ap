@@ -1367,6 +1367,15 @@
         <tbody id="adminAccessReviewBody"><tr><td colspan="6" class="empty-state">Loading access review…</td></tr></tbody></table>
       <div class="pagination"><span class="page-info" id="adminAccessPageInfo">—</span><button class="page-btn" id="adminAccessPrev" onclick="adminAccessPage=Math.max(0,adminAccessPage-1);loadAdminAccessReview()">← Prev</button><button class="page-btn" id="adminAccessNext" onclick="adminAccessPage++;loadAdminAccessReview()">Next →</button></div>
     </div>
+    <div class="table-card" style="margin-top:20px">
+      <div class="table-header"><h3>Access change history</h3>
+        <input class="search-input" id="adminAccessHistorySearch" type="search" placeholder="Search actor, target, or reason" onkeydown="if(event.key==='Enter'){adminAccessHistoryPage=0;loadAdminAccessHistory()}">
+        <button class="refresh-btn" onclick="adminAccessHistoryPage=0;loadAdminAccessHistory()">Refresh</button>
+      </div>
+      <table><thead><tr><th>Changed by</th><th>Operation</th><th>Target</th><th>Reason</th><th>Time</th></tr></thead>
+        <tbody id="adminAccessHistoryBody"><tr><td colspan="5" class="empty-state">Loading access history…</td></tr></tbody></table>
+      <div class="pagination"><span class="page-info" id="adminAccessHistoryPageInfo">—</span><button class="page-btn" id="adminAccessHistoryPrev" onclick="adminAccessHistoryPage=Math.max(0,adminAccessHistoryPage-1);loadAdminAccessHistory()">← Prev</button><button class="page-btn" id="adminAccessHistoryNext" onclick="adminAccessHistoryPage++;loadAdminAccessHistory()">Next →</button></div>
+    </div>
   </div>
 
   <!-- ── Audit Log section ── -->
@@ -3489,6 +3498,7 @@ async function resolveFlag(flagId, resolution) {
 // ── Admins ────────────────────────────────────────────────────────
 let adminSessionNames = {};
 let adminAccessPage = 0;
+let adminAccessHistoryPage = 0;
 async function loadAdmins() {
   document.getElementById('newAdminBtn').style.display = adminInfo.role === 0 ? '' : 'none';
   const data = await rpc('admin_manage_admins', { p_token: token, p_action: 'list', p_target: {} });
@@ -3524,7 +3534,7 @@ async function loadAdmins() {
       '<td>' + roleSelect + sessionsButton + reactivateButton + (a.role > 0 && a.is_active && canManageAdminAccess ? ' <button class="action-btn" onclick="openPermissionsModal(\'' + a.id + '\')">Department access</button>' : '') + '</td>' +
       '</tr>';
   }).join('');
-  if (canManageAdminAccess) await loadAdminAccessReview();
+  if (canManageAdminAccess) await Promise.all([loadAdminAccessReview(), loadAdminAccessHistory()]);
 }
 async function loadAdminAccessReview() {
   const body = document.getElementById('adminAccessReviewBody');
@@ -3551,6 +3561,34 @@ async function loadAdminAccessReview() {
   document.getElementById('adminAccessPageInfo').textContent = `Page ${adminAccessPage + 1} of ${pages} · ${result.total || 0} grants`;
   document.getElementById('adminAccessPrev').disabled = adminAccessPage <= 0;
   document.getElementById('adminAccessNext').disabled = adminAccessPage + 1 >= pages;
+}
+async function loadAdminAccessHistory() {
+  const body = document.getElementById('adminAccessHistoryBody');
+  if (!body) return;
+  body.innerHTML = '<tr><td colspan="5" class="empty-state">Loading access history…</td></tr>';
+  const result = await rpc('admin_search_audit', {
+    p_token: token,
+    p_search: document.getElementById('adminAccessHistorySearch')?.value.trim() || '',
+    p_action: 'admin_access_reason',
+    p_from: null,
+    p_to: null,
+    p_page: adminAccessHistoryPage,
+    p_export: false,
+  });
+  if (!result?.ok) {
+    body.innerHTML = `<tr><td colspan="5" class="empty-state">${esc(result?.error || 'Could not load access history')}</td></tr>`;
+    return;
+  }
+  const logs = result.logs || [];
+  body.innerHTML = logs.length ? logs.map(log => {
+    const details = log.details || {};
+    const operation = details.operation || log.action;
+    return `<tr><td>${esc(log.admin || '—')}</td><td><code>${esc(operation)}</code></td><td>${esc(log.target || '—')}</td><td style="max-width:360px;white-space:normal">${esc(details.reason || 'No reason recorded')}</td><td>${esc(log.time || '—')}</td></tr>`;
+  }).join('') : '<tr><td colspan="5" class="empty-state">No access changes match this search.</td></tr>';
+  const pages = Math.max(1, Math.ceil((result.total || 0) / 50));
+  document.getElementById('adminAccessHistoryPageInfo').textContent = `Page ${adminAccessHistoryPage + 1} of ${pages} · ${result.total || 0} changes`;
+  document.getElementById('adminAccessHistoryPrev').disabled = adminAccessHistoryPage <= 0;
+  document.getElementById('adminAccessHistoryNext').disabled = adminAccessHistoryPage + 1 >= pages;
 }
 function openCreateAdminModal() { document.getElementById('createAdminModal').classList.add('show'); }
 async function createAdmin() {
@@ -3667,7 +3705,7 @@ async function saveAdminPermissions() {
   }).filter(permission => permission.read);
   const result = await rpc('mcc_save_admin_permissions', { p_token: token, p_admin_id: document.getElementById('permissionAdminId').value, p_permissions: permissions, p_reason: reason });
   if (!result?.ok) return showToast(result?.error || 'Could not save MCC access', 'error');
-  closeModal('permissionsModal'); showToast('Department access updated'); await loadAdminAccessReview();
+  closeModal('permissionsModal'); showToast('Department access updated'); await Promise.all([loadAdminAccessReview(), loadAdminAccessHistory()]);
 }
 
 // ── Audit Log ─────────────────────────────────────────────────────

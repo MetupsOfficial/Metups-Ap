@@ -3328,7 +3328,10 @@ async function loadFlags() {
   }).join('');
 }
 async function resolveFlag(flagId, resolution) {
-  const res = await rpc('admin_action', { p_token: token, p_action: 'resolve_flag', p_target_type: 'flag', p_target_id: flagId, p_details: { resolution } });
+  const reason = window.prompt('Enter the reason for this moderation decision (at least 8 characters):');
+  if (reason === null) return;
+  if (reason.trim().length < 8) { showToast('Enter a moderation reason of at least 8 characters', 'error'); return; }
+  const res = await rpc('admin_action', { p_token: token, p_action: 'resolve_flag', p_target_type: 'flag', p_target_id: flagId, p_details: { resolution, reason: reason.trim() } });
   if (res.ok) { showToast('Flag resolved'); loadFlags(); } else showToast(res.error, 'error');
 }
 

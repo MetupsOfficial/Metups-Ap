@@ -3247,6 +3247,9 @@ function toggleSidebar() {
     const paymentPurposeRows = (analyticsData.revenue?.payments_by_purpose || []).map(function(row){
       return '<tr><td>'+esc((row.purpose || 'Other').replace(/_/g, ' '))+'</td><td>'+esc(row.currency)+'</td><td>'+esc(formatCurrencyAmount(row.amount, row.currency))+'</td><td>'+fmt(row.count)+'</td></tr>';
     }).join('');
+    const tipRows = (analyticsData.revenue?.tips_by_currency || []).map(function(row){
+      return '<tr><td>'+esc(row.currency)+'</td><td>'+esc(formatCurrencyAmount(row.amount, row.currency))+'</td><td>'+fmt(row.count)+'</td></tr>';
+    }).join('');
     const gmvRows = (analyticsData.revenue?.gmv_series || []).map(function(row){
       return '<tr><td>'+esc(row.period)+'</td><td>'+fmt(row.count)+'</td><td>'+esc(formatCurrencyAmount(row.amount, row.currency))+'</td></tr>';
     }).join('');
@@ -3255,7 +3258,7 @@ function toggleSidebar() {
     if (currentTab === 'geography') {
       detailSection = '<h2>Top cities by accounts</h2><table><thead><tr><th>City</th><th>Accounts</th></tr></thead><tbody>'+cityRows+'</tbody></table>';
     } else if (currentTab === 'revenue') {
-      detailSection = '<h2>Verified platform payments</h2><table><thead><tr><th>Period</th><th>Currency</th><th>Amount</th><th>Payments</th></tr></thead><tbody>'+paymentRows+'</tbody></table><h2>Verified payments by type</h2><table><thead><tr><th>Type</th><th>Currency</th><th>Amount</th><th>Payments</th></tr></thead><tbody>'+paymentPurposeRows+'</tbody></table><h2>Sold listing value (estimated GMV)</h2><table><thead><tr><th>Period</th><th>Items sold</th><th>Sold item value</th></tr></thead><tbody>'+gmvRows+'</tbody></table>';
+      detailSection = '<h2>Verified platform payments</h2><table><thead><tr><th>Period</th><th>Currency</th><th>Amount</th><th>Payments</th></tr></thead><tbody>'+paymentRows+'</tbody></table><h2>Verified payments by type</h2><table><thead><tr><th>Type</th><th>Currency</th><th>Amount</th><th>Payments</th></tr></thead><tbody>'+paymentPurposeRows+'</tbody></table><h2>Support tips</h2><table><thead><tr><th>Currency</th><th>Amount</th><th>Payments</th></tr></thead><tbody>'+tipRows+'</tbody></table><h2>Sold listing value (estimated GMV)</h2><table><thead><tr><th>Period</th><th>Items sold</th><th>Sold item value</th></tr></thead><tbody>'+gmvRows+'</tbody></table>';
     } else if (currentTab === 'overview') {
       detailSection = '<h2>Listings by category</h2><table><thead><tr><th>Category</th><th>Listings</th></tr></thead><tbody>'+sdRows+'</tbody></table><h2>Top listings by views</h2><table><thead><tr><th>Listing</th><th>Category</th><th>Views</th></tr></thead><tbody>'+topListingRows+'</tbody></table>';
     } else if (currentTab === 'marketplace') {

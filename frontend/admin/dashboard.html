@@ -3618,7 +3618,7 @@ async function deactivateAdmin(adminId) {
 async function reactivateAdmin(adminId) {
   const reason = accessChangeReason('reactivate this administrator');
   if (!reason) return;
-  const result = await rpc('mcc_reactivate_admin', { p_token: token, p_admin_id: adminId, p_reason: reason });
+  const result = await rpc('admin_manage_admins', { p_token: token, p_action: 'reactivate', p_target: { id: adminId, reason } });
   if (!result?.ok) { showToast(result?.error || 'Could not reactivate administrator', 'error'); return; }
   showToast('Admin reactivated; role access preset restored');
   await loadAdmins();

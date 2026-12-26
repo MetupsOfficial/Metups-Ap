@@ -948,25 +948,45 @@
       .refreshed { display:none; }
       .trend-row { grid-template-columns:60px 1fr 42px; }
     }
-    .poster-layout { display:grid; grid-template-columns:minmax(280px,.85fr) minmax(360px,1.15fr); gap:18px; align-items:start; }
-    .poster-panel { background:rgba(15,31,58,.74); border:1px solid var(--border); border-radius:18px; overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,.12); }
-    .poster-panel-head { padding:15px 17px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:12px; }
-    .poster-panel-head h3 { color:var(--white); font-size:.9rem; }
-    .poster-queue { max-height:calc(100vh - 245px); min-height:350px; overflow-y:auto; }
-    .poster-item { display:grid; grid-template-columns:64px minmax(0,1fr) auto; gap:11px; padding:11px; align-items:center; border-bottom:1px solid var(--border); cursor:pointer; }
-    .poster-item:hover,.poster-item.selected { background:rgba(77,217,192,.08); }
-    .poster-thumb { width:64px; height:64px; object-fit:cover; border-radius:8px; background:#142040; }
-    .poster-item-title { color:var(--white); font-weight:700; font-size:.78rem; line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-    .poster-item-meta { color:var(--text-muted); font-size:.7rem; margin-top:5px; }
-    .poster-skip { border:1px solid var(--border); border-radius:7px; background:rgba(255,255,255,.04); color:var(--text-muted); padding:6px 8px; cursor:pointer; font-size:.68rem; }
-    .poster-preview-wrap { padding:16px; }
-    #posterCanvas { display:block; width:min(100%,510px); height:auto; margin:0 auto 14px; border-radius:8px; background:#0A1628; }
-    .poster-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
-    .poster-action { border:1px solid var(--border); background:rgba(255,255,255,.05); color:var(--text); border-radius:8px; padding:9px 12px; font-size:.75rem; font-weight:700; cursor:pointer; }
-    .poster-action.primary { background:var(--teal); color:var(--navy); border-color:var(--teal); }
-    .poster-action:disabled { opacity:.45; cursor:not-allowed; }
-    .poster-note { text-align:center; color:var(--text-muted); font-size:.7rem; line-height:1.5; padding:0 12px 12px; }
-    @media(max-width:900px) { .poster-layout { grid-template-columns:1fr; } .poster-queue { max-height:42vh; min-height:220px; } }
+    #section-whatsapp-poster { --poster-bg:#F2F5F9; --poster-card:#FFFFFF; --poster-ink:#0F172A; --poster-copy:#334155; --poster-muted:#64748B; --poster-line:#E2E8F0; --poster-teal:#2BB8A0; background:var(--poster-bg); color:var(--poster-ink); max-width:none; min-height:100%; }
+    body.poster-light #topbar { background:rgba(255,255,255,.96); border-bottom-color:#E2E8F0; }
+    body.poster-light #topbar h2, body.poster-light #hamburger { color:#0F172A; }
+    body.poster-light #topbar .refreshed { color:#64748B; }
+    body.poster-light #topbar .search-input { background:#F8FAFC; border-color:#E2E8F0; color:#0F172A; }
+    body.poster-light #topbar .refresh-btn { background:#fff; border-color:#E2E8F0; color:#334155; }
+    #section-whatsapp-poster .poster-hero { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; margin:0 auto 22px; max-width:1480px; }
+    #section-whatsapp-poster .poster-hero h1 { color:var(--poster-ink); font-size:clamp(1.65rem,3vw,2.25rem); letter-spacing:-.04em; }
+    #section-whatsapp-poster .poster-hero p { color:var(--poster-muted); margin-top:6px; max-width:650px; line-height:1.5; }
+    #section-whatsapp-poster .poster-eyebrow { display:inline-flex; align-items:center; gap:7px; color:#177D6D; background:#DFF7F1; border:1px solid #B8EADD; padding:5px 10px; margin-bottom:10px; border-radius:999px; font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; font-weight:800; }
+    #section-whatsapp-poster .poster-layout { display:grid; grid-template-columns:minmax(290px,.82fr) minmax(390px,1.18fr); gap:18px; align-items:start; max-width:1480px; margin:auto; }
+    #section-whatsapp-poster .poster-panel { background:var(--poster-card); border:1px solid var(--poster-line); border-radius:18px; overflow:hidden; box-shadow:0 4px 14px rgba(15,23,42,.05); }
+    #section-whatsapp-poster .poster-panel-head { min-height:72px; padding:15px 18px; border-bottom:1px solid var(--poster-line); display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    #section-whatsapp-poster .poster-panel-head h3 { color:var(--poster-ink); font-size:1rem; }
+    #section-whatsapp-poster .poster-panel-subtitle { color:var(--poster-muted); font-size:.75rem; margin-top:3px; }
+    #section-whatsapp-poster .poster-count { flex:0 0 auto; color:#177D6D; background:#E2FAF6; border-radius:999px; padding:5px 9px; font-size:.68rem; font-weight:800; }
+    #section-whatsapp-poster .poster-refresh { background:#fff; border-color:var(--poster-line); color:var(--poster-copy); }
+    #section-whatsapp-poster .poster-refresh:hover { background:#F8FAFC; color:#177D6D; }
+    #section-whatsapp-poster .poster-queue { max-height:calc(100vh - 290px); min-height:350px; overflow-y:auto; }
+    #section-whatsapp-poster .poster-item { display:grid; grid-template-columns:68px minmax(0,1fr) auto; gap:12px; padding:12px 14px; align-items:center; border-bottom:1px solid #F1F5F9; cursor:pointer; transition:background .15s,border-color .15s; }
+    #section-whatsapp-poster .poster-item:hover { background:#F8FAFC; }
+    #section-whatsapp-poster .poster-item.selected { background:#EAF9F5; box-shadow:inset 3px 0 #2BB8A0; }
+    #section-whatsapp-poster .poster-thumb { width:68px; height:68px; object-fit:cover; border-radius:11px; background:#E8ECF2; border:1px solid #E2E8F0; }
+    #section-whatsapp-poster .poster-item-title { color:var(--poster-ink); font-weight:800; font-size:.84rem; line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+    #section-whatsapp-poster .poster-item-meta { color:var(--poster-muted); font-size:.74rem; margin-top:5px; }
+    #section-whatsapp-poster .poster-skip { border:1px solid var(--poster-line); border-radius:8px; background:#fff; color:var(--poster-muted); padding:7px 9px; cursor:pointer; font-size:.7rem; }
+    #section-whatsapp-poster .poster-skip:hover { color:#B42318; border-color:#FECACA; background:#FFF7F6; }
+    #section-whatsapp-poster .poster-preview-wrap { padding:18px; }
+    #posterCanvas { display:block; width:min(100%,510px) !important; height:auto; margin:0 auto 16px; border-radius:14px; background:#F2F5F9; box-shadow:0 5px 18px rgba(15,23,42,.1); }
+    #section-whatsapp-poster .poster-actions { display:flex; flex-wrap:wrap; gap:9px; justify-content:center; }
+    #section-whatsapp-poster .poster-action { border:1px solid #CBD5E1; background:#fff; color:#334155; border-radius:10px; padding:10px 14px; font-size:.78rem; font-weight:800; cursor:pointer; transition:background .15s,border-color .15s,transform .15s; }
+    #section-whatsapp-poster .poster-action:hover:not(:disabled) { transform:translateY(-1px); border-color:#2BB8A0; background:#F0FBF8; }
+    #section-whatsapp-poster .poster-action.primary { background:#2BB8A0; color:#073B35; border-color:#2BB8A0; }
+    #section-whatsapp-poster .poster-action.primary:hover:not(:disabled) { background:#1A9E89; border-color:#1A9E89; color:#fff; }
+    #section-whatsapp-poster .poster-action:disabled { opacity:.48; cursor:not-allowed; }
+    #section-whatsapp-poster .poster-note { text-align:center; color:var(--poster-muted); font-size:.74rem; line-height:1.5; max-width:520px; margin:14px auto 2px; }
+    #section-whatsapp-poster .poster-more-wrap { padding:12px; border-top:1px solid var(--poster-line); text-align:center; background:#FCFDFE; }
+    #section-whatsapp-poster .poster-empty { padding:44px 18px; color:var(--poster-muted); }
+    @media(max-width:900px) { #section-whatsapp-poster .poster-hero { align-items:flex-start; flex-direction:column; } #section-whatsapp-poster .poster-layout { grid-template-columns:1fr; } #section-whatsapp-poster .poster-queue { max-height:42vh; min-height:220px; } }
   </style>
   <link rel="manifest" href="/pwa/manifest.json">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
@@ -1083,19 +1103,21 @@
   </div>
 
   <div class="section" id="section-whatsapp-poster">
-    <div class="workspace-hero">
-      <div class="workspace-eyebrow">Manual sharing tool</div>
+    <div class="poster-hero">
+      <div>
+      <div class="poster-eyebrow">Manual WhatsApp sharing</div>
       <h1>WhatsApp Group Poster</h1>
-      <p>Download a ready-to-send listing image and caption. Nothing is sent from this dashboard.</p>
+      <p>Choose a listing, preview its Metups-branded image, then download the poster and copy a caption to share in your group.</p>
+      </div>
     </div>
     <div class="poster-layout">
       <section class="poster-panel">
-        <div class="poster-panel-head"><h3>Unposted listings</h3><button class="refresh-btn" onclick="loadPosterQueue(true)">↻ Refresh</button></div>
-        <div class="poster-queue" id="posterQueue"><div class="empty-state">Loading listings…</div></div>
-        <div style="padding:11px;border-top:1px solid var(--border);text-align:center"><button class="poster-action" id="posterMoreBtn" onclick="loadMorePosterListings()" style="display:none">Load more</button></div>
+        <div class="poster-panel-head"><div><h3>Choose a listing</h3><div class="poster-panel-subtitle">Select one to prepare its post image</div></div><button class="refresh-btn poster-refresh" onclick="loadPosterQueue(true)">↻ Refresh</button></div>
+        <div class="poster-queue" id="posterQueue"><div class="empty-state poster-empty">Loading listings…</div></div>
+        <div class="poster-more-wrap"><button class="poster-action" id="posterMoreBtn" onclick="loadMorePosterListings()" style="display:none">Load more listings</button></div>
       </section>
       <section class="poster-panel">
-        <div class="poster-panel-head"><h3>Image preview</h3><span style="font-size:.68rem;color:var(--text-muted)">1080 × 1080 PNG</span></div>
+        <div class="poster-panel-head"><div><h3>Poster preview</h3><div class="poster-panel-subtitle">Ready to share · Square PNG</div></div><span class="poster-count">1080 × 1080</span></div>
         <div class="poster-preview-wrap">
           <canvas id="posterCanvas" width="1080" height="1080" aria-label="WhatsApp listing image preview"></canvas>
           <div class="poster-actions">
@@ -1103,7 +1125,7 @@
             <button class="poster-action" id="posterCopyBtn" onclick="copyPosterCaption()" disabled>Copy Caption</button>
             <button class="poster-action" id="posterPostedBtn" onclick="markPosterListing('posted')" disabled>Mark as Posted</button>
           </div>
-          <p class="poster-note">Send the downloaded PNG manually as a WhatsApp photo attachment. The caption includes the public listing link when copied.</p>
+          <p class="poster-note">Download the PNG and attach it to your WhatsApp group post. Copy Caption adds the seller contact and public listing link.</p>
         </div>
       </section>
     </div>
@@ -1656,6 +1678,7 @@ function navigate(section) {
   document.querySelector(`[data-section="${section}"]:not([data-workspace])`)?.classList.add('active');
 
   currentSection = section;
+  document.body.classList.toggle('poster-light', section === 'whatsapp-poster');
 
   const titles = {
     analytics:  'Executive overview',
@@ -1714,6 +1737,7 @@ function navigateWorkspace(key) {
   document.getElementById('pageTitle').textContent = workspace.title;
   document.getElementById('refreshedAt').textContent = 'MCC module foundation';
   currentSection = 'workspace';
+  document.body.classList.remove('poster-light');
   if (window.innerWidth < 900) document.getElementById('sidebar').classList.remove('open');
 }
 
@@ -1998,34 +2022,57 @@ async function renderPosterCanvas() {
   if (document.fonts?.load) await Promise.all([document.fonts.load('700 44px Nunito'), document.fonts.load('700 28px "DM Sans"')]);
   const canvas = document.getElementById('posterCanvas');
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#142040'; ctx.fillRect(0, 0, 1080, 820);
+  ctx.clearRect(0, 0, 1080, 1080);
+  ctx.fillStyle = '#F2F5F9'; ctx.fillRect(0, 0, 1080, 1080);
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 1080, 82);
+  const logo = new Image(); logo.crossOrigin = 'anonymous';
+  await new Promise(resolve => { logo.onload = resolve; logo.onerror = resolve; logo.src = '/assets/icons/Metups_logo-128.png'; });
+  if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, 30, 16, 50, 50);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.font = '900 28px Nunito, sans-serif'; ctx.fillStyle = '#0F172A'; ctx.fillText('METUPS', 94, 49);
+  ctx.font = '700 16px "DM Sans", sans-serif'; ctx.fillStyle = '#64748B'; ctx.fillText('BUY · SELL · DISCOVER', 95, 69);
+  ctx.textAlign = 'right'; ctx.font = '800 16px "DM Sans", sans-serif'; ctx.fillStyle = '#177D6D'; ctx.fillText('ZIMBABWE MARKETPLACE', 1044, 48);
+
+  const photo = { x:30, y:100, w:1020, h:612, r:20 };
+  ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(photo.x, photo.y, photo.w, photo.h, photo.r); ctx.fill();
   const imageUrl = posterImageUrl(item.cover_image);
   if (imageUrl) {
     try {
       const image = await loadCanvasImage(imageUrl);
-      const scale = Math.max(1080 / image.naturalWidth, 820 / image.naturalHeight);
+      const scale = Math.max(photo.w / image.naturalWidth, photo.h / image.naturalHeight);
       const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 1080, 820); ctx.clip();
-      ctx.drawImage(image, (1080 - width) / 2, (820 - height) / 2, width, height); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.roundRect(photo.x, photo.y, photo.w, photo.h, photo.r); ctx.clip();
+      ctx.drawImage(image, photo.x + (photo.w - width) / 2, photo.y + (photo.h - height) / 2, width, height); ctx.restore();
     } catch (error) {
-      ctx.fillStyle = '#6B84A0'; ctx.font = '32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Listing image unavailable', 540, 420); ctx.textAlign = 'left';
+      ctx.fillStyle = '#E8ECF2'; ctx.beginPath(); ctx.roundRect(photo.x, photo.y, photo.w, photo.h, photo.r); ctx.fill();
+      ctx.fillStyle = '#64748B'; ctx.font = '700 28px "DM Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Listing image unavailable', 540, 420); ctx.textAlign = 'left';
       showToast('Could not load this listing image: ' + error.message, 'error');
     }
   } else {
-    ctx.fillStyle = '#6B84A0'; ctx.font = '32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('No listing image available', 540, 420); ctx.textAlign = 'left';
+    ctx.fillStyle = '#E8ECF2'; ctx.beginPath(); ctx.roundRect(photo.x, photo.y, photo.w, photo.h, photo.r); ctx.fill();
+    ctx.fillStyle = '#64748B'; ctx.font = '700 28px "DM Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('No listing image available', 540, 420); ctx.textAlign = 'left';
   }
-  ctx.fillStyle = '#0A1628'; ctx.fillRect(0, 820, 1080, 260);
+  ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(30, 734, 1020, 318, 20); ctx.fill();
+  ctx.fillStyle = '#2BB8A0'; ctx.beginPath(); ctx.roundRect(30, 734, 1020, 7, 4); ctx.fill();
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.font = '700 44px Nunito, sans-serif'; ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(fitPosterTitle(ctx, item.title, 820), 54, 885);
-  ctx.font = '900 56px Nunito, sans-serif'; ctx.fillStyle = '#4DD9C0'; ctx.fillText(`$${item.price ?? 'Price on request'}`, 54, 951);
-  ctx.font = '28px "DM Sans", sans-serif'; ctx.fillStyle = '#6B84A0';
+  let titleSize = 48;
+  ctx.font = `900 ${titleSize}px Nunito, sans-serif`;
+  while (titleSize > 34 && ctx.measureText(String(item.title || 'Metups listing')).width > 710) {
+    titleSize -= 2; ctx.font = `900 ${titleSize}px Nunito, sans-serif`;
+  }
+  ctx.fillStyle = '#0F172A';
+  ctx.fillText(fitPosterTitle(ctx, item.title, 710), 50, 813);
+  ctx.textAlign = 'right'; ctx.font = '900 40px Nunito, sans-serif'; ctx.fillStyle = '#177D6D';
+  ctx.fillText(`$${item.price ?? 'Ask seller'}`, 1028, 813);
+  ctx.textAlign = 'left'; ctx.font = '700 22px "DM Sans", sans-serif'; ctx.fillStyle = '#64748B';
   const detail = [item.condition, item.city || item.location].filter(Boolean).join(' · ');
-  ctx.fillText(fitPosterTitle(ctx, detail || 'Condition and location not specified', 820), 54, 1002);
-  ctx.font = '700 24px "DM Sans", sans-serif'; ctx.fillStyle = '#4DD9C0'; ctx.fillText('Message seller to buy →', 54, 1046);
-  const logo = new Image(); logo.crossOrigin = 'anonymous';
-  await new Promise(resolve => { logo.onload = resolve; logo.onerror = resolve; logo.src = '/assets/icons/Metups_logo-128.png'; });
-  if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, 930, 970, 80, 80);
+  ctx.fillText(fitPosterTitle(ctx, detail || 'Condition and location not specified', 940), 50, 855);
+  ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(50, 888); ctx.lineTo(1030, 888); ctx.stroke();
+  ctx.fillStyle = '#2BB8A0'; ctx.beginPath(); ctx.roundRect(50, 916, 300, 76, 15); ctx.fill();
+  ctx.textAlign = 'center'; ctx.font = '900 21px "DM Sans", sans-serif'; ctx.fillStyle = '#073B35'; ctx.fillText('MESSAGE SELLER  →', 200, 963);
+  ctx.textAlign = 'left'; ctx.font = '800 19px "DM Sans", sans-serif'; ctx.fillStyle = '#334155'; ctx.fillText('View listing at', 382, 944);
+  ctx.font = '900 23px Nunito, sans-serif'; ctx.fillStyle = '#177D6D'; ctx.fillText('metups.com', 382, 975);
+  ctx.textAlign = 'right'; ctx.font = '700 15px "DM Sans", sans-serif'; ctx.fillStyle = '#94A3B8'; ctx.fillText('PRE-LOVED · READY FOR A NEW HOME', 1030, 1025);
 }
 
 function posterCaption(item, contactLink, listingUrl) {

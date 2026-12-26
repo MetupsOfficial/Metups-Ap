@@ -1327,6 +1327,19 @@
 #productGrid     { margin-top: 0; padding-top: 8px; }
 .filter-drawer   { position: sticky; top: calc(var(--nav-height) + 80px); z-index: 88; }
 
+/* On desktop the mobile nav is hidden, so pin search directly to the top
+   edge of the content area and keep the location row directly beneath it. */
+@media (min-width: 768px) {
+  .search-bar-wrap {
+    top: 0;
+    padding-top: 6px;
+  }
+
+  .location-row {
+    top: 46px;
+  }
+}
+
 /* Ensure sticky works on mobile */
 @media (max-width: 767px) {
   :root {
@@ -1374,7 +1387,7 @@
   }
 
   #productGrid {
-    margin-top: calc(var(--home-search-row-h) + var(--home-location-row-h));
+    margin-top: calc(var(--nav-height) + var(--home-search-row-h) + var(--home-location-row-h));
   }
 }
 

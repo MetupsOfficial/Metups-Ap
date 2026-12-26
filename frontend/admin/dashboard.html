@@ -2273,30 +2273,39 @@ function toggleSidebar() {
   function renderExecutiveOverview(data) {
     const k = data.kpis || {};
     const titles = { overview:'Executive overview', growth:'Growth', marketplace:'Marketplace', engagement:'Engagement', geography:'Geography', revenue:'Revenue' };
-    const descriptions = { overview:'Core marketplace activity and current platform signals.', growth:'Signup and listing activity over the selected period.', marketplace:'Supply, sales, and the current category mix.', engagement:'Message activity and seller journey signals.', geography:'All-time account location coverage and top cities.', revenue:'All-time sold item value and clearly marked fee projections.' };
+    const descriptions = { overview:'Core marketplace activity and current platform signals.', growth:'Signup and listing activity over the selected period.', marketplace:'Supply, sales, and the current category mix.', engagement:'Message activity and seller journey signals.', geography:'All-time account location coverage and top cities.', revenue:'Verified platform payments and estimated sold-listing value for the selected period.' };
     document.querySelector('#section-analytics .admin-page-head h1').textContent = titles[currentTab] || titles.overview;
     document.querySelector('#section-analytics .admin-page-head p').textContent = descriptions[currentTab] || descriptions.overview;
-    document.querySelector('#section-analytics .range-tabs').style.display = ['geography', 'revenue'].includes(currentTab) ? 'none' : '';
+    document.querySelector('#section-analytics .range-tabs').style.display = currentTab === 'geography' ? 'none' : '';
     const cardsByTab = {
       overview: [['Total users',k.total_users],['Active listings',k.active_listings],['Items sold',k.items_sold],['Messages',k.total_messages],['Conversion',`${Number(k.conversion_rate || 0).toFixed(1)}%`],['Pending flags',k.pending_flags]],
       growth: [['All users',k.total_users],['New users',k.new_users_period],['Previous period',k.prev_users_period],['Signups this week',k.week_signups],['New listings',k.new_listings_period],['Previous listings',k.prev_listings_period]],
       marketplace: [['Active listings',k.active_listings],['Total listings',k.total_listings],['Items sold',k.items_sold],['Sell-through',`${Number(k.conversion_rate || 0).toFixed(1)}%`],['Pending flags',k.pending_flags]],
       engagement: [['Total messages',k.total_messages],['Registered users',k.total_users],['Active listings',k.active_listings],['Seller conversations',data.funnel?.got_message],['Items sold',k.items_sold]],
       geography: [['Cities with accounts',data.city_summary?.cities_with_accounts ?? (data.by_city || []).length],['Accounts with a city',data.city_summary?.accounts_with_city ?? (data.by_city || []).reduce((sum,row)=>sum+Number(row.count||0),0)],['Total users',k.total_users]],
-      revenue: [['All-time sold item value',fmtUSD(k.total_sold_value)],['All-time items sold',k.items_sold],['Average sold item',fmtUSD(k.items_sold ? Number(k.total_sold_value || 0)/Number(k.items_sold) : 0)],['Projected lifetime 3% fee',fmtUSD(Number(k.total_sold_value || 0)*FEE_RATE)]],
+      revenue: [['Verified payments',currencySummary(data.revenue?.payments_by_currency)],['Verified payment count',(data.revenue?.payments_by_currency || []).reduce((sum,row)=>sum+Number(row.count||0),0)],['Support tips',currencySummary(data.revenue?.tips_by_currency)],['Sold item value (GMV)',fmtUSD(data.revenue?.sold_item_value)]],
     };
     const cards = cardsByTab[currentTab] || cardsByTab.overview;
     document.getElementById('kpiGrid').innerHTML = cards.map(([label,value]) => `<article class="kpi-card"><div class="kpi-label">${esc(label)}</div><div class="kpi-value">${esc(String(value ?? 0))}</div></article>`).join('');
     const periodWord = currentPeriod === 'monthly' ? 'month' : currentPeriod === 'weekly' ? 'week' : 'day';
-    const trendMetrics = { overview:[`Daily events${periodWord === 'day' ? '' : ` by ${periodWord}`}`,row=>Number(row.users||0)+Number(row.listings||0)+Number(row.messages||0)], growth:[`New users by ${periodWord}`,row=>Number(row.users||0)], marketplace:[`New listings by ${periodWord}`,row=>Number(row.listings||0)], engagement:[`Messages by ${periodWord}`,row=>Number(row.messages||0)], geography:['Accounts by city',row=>Number(row.count||0)], revenue:['Revenue series',()=>0] };
+    const trendMetrics = { overview:[`Daily events${periodWord === 'day' ? '' : ` by ${periodWord}`}`,row=>Number(row.users||0)+Number(row.listings||0)+Number(row.messages||0)], growth:[`New users by ${periodWord}`,row=>Number(row.users||0)], marketplace:[`New listings by ${periodWord}`,row=>Number(row.listings||0)], engagement:[`Messages by ${periodWord}`,row=>Number(row.messages||0)], geography:['Accounts by city',row=>Number(row.count||0)], revenue:[`Verified payments by ${periodWord}`,row=>Number(row.amount||0)] };
     const [trendTitle,metric] = trendMetrics[currentTab] || trendMetrics.overview;
     document.querySelector('#section-analytics #activityTrend').parentElement.querySelector('h2').textContent = trendTitle;
-    const source = currentTab === 'geography' ? (data.by_city || []).map(row=>({day:row.city,count:row.count})) : bucketPeriodRows(data.growth || []);
+    const source = currentTab === 'geography'
+      ? (data.by_city || []).map(row=>({day:row.city,count:row.count}))
+      : currentTab === 'revenue'
+        ? (data.revenue?.payment_series || []).map(row=>({day:`${row.period} · ${row.currency}`,amount:row.amount,currency:row.currency}))
+        : bucketPeriodRows(data.growth || []);
     const maxTrendRows = currentPeriod === 'daily' ? (currentDays <= 7 ? 7 : 30) : 14;
     const latest = source.slice(-Math.min(source.length, maxTrendRows));
     const max = Math.max(1, ...latest.map(row => metric(row)));
     document.getElementById('activityTrend').innerHTML = currentTab === 'revenue'
-      ? '<div class="empty-state">The analytics RPC does not return a daily revenue series.</div>'
+      ? latest.length ? latest.map(row => {
+        const count = metric(row);
+        const currencyMax = Math.max(1, ...latest.filter(item => item.currency === row.currency).map(item => metric(item)));
+        return `<div class="trend-row"><span>${esc(row.day || '')}</span><div class="trend-track"><div class="trend-fill" style="width:${Math.max(count ? 3 : 0, count / (row.currency ? currencyMax : max) * 100)}%"></div></div><span class="trend-count">${row.currency ? formatCurrencyAmount(count, row.currency) : fmt(count)}</span></div>`;
+      }).join('')
+      : '<div class="empty-state">No verified payments in this period.</div>'
       : latest.length ? latest.map(row => {
         const count = metric(row);
         return `<div class="trend-row"><span>${esc(row.day || '')}</span><div class="trend-track"><div class="trend-fill" style="width:${Math.max(count ? 3 : 0, count / max * 100)}%"></div></div><span class="trend-count">${fmt(count)}</span></div>`;
@@ -2304,7 +2313,7 @@ function toggleSidebar() {
     const snapshot = currentTab === 'growth'
       ? [['New users',fmt(k.new_users_period)],['Previous users',fmt(k.prev_users_period)],['New listings',fmt(k.new_listings_period)],['Previous listings',fmt(k.prev_listings_period)]]
       : currentTab === 'revenue'
-        ? [['All-time sold item value',fmtUSD(k.total_sold_value)],['Projected fee rate','3%'],['Projected lifetime fee',fmtUSD(Number(k.total_sold_value||0)*FEE_RATE)],['Projection status','Estimate only']]
+        ? [['Selected period',`${currentDays} days`],['Verified revenue',currencySummary(data.revenue?.payments_by_currency)],['Support tips',currencySummary(data.revenue?.tips_by_currency)],['Sold item value (GMV)',fmtUSD(data.revenue?.sold_item_value)]]
         : [['Top city',(data.by_city||[])[0]?.city||'—'],['Accounts there',fmt((data.by_city||[])[0]?.count)],['Pending flags',fmt(k.pending_flags)],['Sold items',fmt(k.items_sold)]];
     document.querySelector('#section-analytics #marketSnapshot').parentElement.querySelector('h2').textContent = currentTab === 'growth' ? 'Period comparison' : currentTab === 'revenue' ? 'Revenue basis' : 'Marketplace snapshot';
     document.getElementById('marketSnapshot').innerHTML = snapshot.map(([label,value]) => `<div class="overview-list-row"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
@@ -2312,13 +2321,15 @@ function toggleSidebar() {
     const cityRows = data.by_city || [];
     const useCities = currentTab === 'geography';
     const breakdown = useCities ? cityRows : categories;
-    document.querySelector('#section-analytics #categorySnapshot').parentElement.querySelector('h2').textContent = useCities ? 'Top cities by accounts' : 'Listings by category';
-    document.getElementById('categorySnapshot').innerHTML = breakdown.length ? breakdown.slice(0,10).map(row => `<div class="overview-list-row"><span>${esc(useCities ? row.city || 'Unknown' : row.category || 'Other')}</span><strong>${fmt(row.count)}</strong></div>`).join('') : '<div class="empty-state">No breakdown data yet.</div>';
+    document.querySelector('#section-analytics #categorySnapshot').parentElement.querySelector('h2').textContent = currentTab === 'revenue' ? 'Verified payments by type' : useCities ? 'Top cities by accounts' : 'Listings by category';
+    document.getElementById('categorySnapshot').innerHTML = currentTab === 'revenue'
+      ? (data.revenue?.payments_by_purpose || []).length ? data.revenue.payments_by_purpose.map(row => `<div class="overview-list-row"><span>${esc((row.purpose || 'Other').replace(/_/g, ' '))} · ${esc(row.currency)}</span><strong>${esc(formatCurrencyAmount(row.amount, row.currency))}<small style="display:block;color:var(--text-muted);font-weight:400">${fmt(row.count)} payments</small></strong></div>`).join('') : '<div class="empty-state">No verified platform payments in this period.</div>'
+      : breakdown.length ? breakdown.slice(0,10).map(row => `<div class="overview-list-row"><span>${esc(useCities ? row.city || 'Unknown' : row.category || 'Other')}</span><strong>${fmt(row.count)}</strong></div>`).join('') : '<div class="empty-state">No breakdown data yet.</div>';
     const funnel = data.funnel || {};
     const funnelRows = currentTab === 'revenue'
-      ? [['Items sold',funnel.sold],['Sold item value',fmtUSD(k.total_sold_value)],['Projected fee',fmtUSD(Number(k.total_sold_value||0)*FEE_RATE)]]
+      ? [['Verified payment records',(data.revenue?.payments_by_currency || []).reduce((sum,row)=>sum+Number(row.count||0),0)],['Support tips received',(data.revenue?.tips_by_currency || []).reduce((sum,row)=>sum+Number(row.count||0),0)],['Sold items in period',data.revenue?.sold_item_count],['Sold item value',fmtUSD(data.revenue?.sold_item_value)]]
       : [['Signed up',funnel.signed_up],['Created a listing',funnel.listed],['Received a message',funnel.got_message],['Sold an item',funnel.sold]];
-    document.querySelector('#section-analytics #funnelSnapshot').parentElement.querySelector('h2').textContent = currentTab === 'revenue' ? 'Fee estimate' : 'Seller funnel';
+    document.querySelector('#section-analytics #funnelSnapshot').parentElement.querySelector('h2').textContent = currentTab === 'revenue' ? 'Collected payments and sales' : 'Seller funnel';
     document.getElementById('funnelSnapshot').innerHTML = funnelRows.map(([label,value]) => `<div class="overview-list-row"><span>${esc(label)}</span><strong>${typeof value === 'number' ? fmt(value) : esc(String(value ?? '—'))}</strong></div>`).join('');
     const listingTable = document.getElementById('topListingsBody').closest('.table-card');
     listingTable.style.display = currentTab === 'overview' ? '' : 'none';
@@ -2373,6 +2384,17 @@ function toggleSidebar() {
   function fmtUSD(n) {
     if (!n) return '$0';
     return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  }
+
+  function formatCurrencyAmount(amount, currency) {
+    const value = Number(amount || 0);
+    try { return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value); }
+    catch { return `${currency} ${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`; }
+  }
+
+  function currencySummary(rows) {
+    if (!rows?.length) return '—';
+    return rows.map(row => formatCurrencyAmount(row.amount, row.currency)).join(' · ');
   }
 
   // ── Helper: trend delta ───────────────────────────────────────
@@ -3153,8 +3175,8 @@ function toggleSidebar() {
   function exportCSV() {
     if (!analyticsData) return;
     const tabNames = { overview:'Executive overview', growth:'Growth', marketplace:'Marketplace', engagement:'Engagement', geography:'Geography', revenue:'Revenue' };
-    const scope = currentTab === 'geography' ? 'Account location counts are all-time; the range does not filter them.' : currentTab === 'revenue' ? 'Revenue values are all-time estimates; daily revenue data is unavailable.' : 'Range applies to trend rows; KPI cards are all-time where labeled.';
-    const selectedRange = ['geography', 'revenue'].includes(currentTab) ? 'Not applicable (all-time data)' : `${currentDays} days`;
+    const scope = currentTab === 'geography' ? 'Account location counts are all-time; the range does not filter them.' : currentTab === 'revenue' ? 'Verified payments use verification date; support tips are separate; sold-listing value is estimated GMV.' : 'Range applies to trend rows; KPI cards are all-time where labeled.';
+    const selectedRange = currentTab === 'geography' ? 'Not applicable (all-time data)' : `${currentDays} days`;
     const rows = [['Report', tabNames[currentTab] || 'Executive overview'], ['Selected range', selectedRange], ['Scope', scope], [], ['Metric', 'Value']];
     document.querySelectorAll('#kpiGrid .kpi-card').forEach(card => {
       rows.push([card.querySelector('.kpi-label')?.textContent || '', card.querySelector('.kpi-value')?.textContent || '']);
@@ -3163,7 +3185,10 @@ function toggleSidebar() {
     if (currentTab === 'geography') {
       rows.push(['City', 'Accounts'], ...(analyticsData.by_city || []).map(city => [city.city || 'Unknown', city.count]));
     } else if (currentTab === 'revenue') {
-      rows.push(['Detail', 'Value'], ['Daily revenue series', 'Not available; revenue cards show all-time values']);
+      rows.push(['Verified payment period', 'Currency', 'Amount', 'Payment count'], ...(analyticsData.revenue?.payment_series || []).map(row => [row.period, row.currency, row.amount, row.count]));
+      rows.push([], ['Payment type', 'Currency', 'Amount', 'Payment count'], ...(analyticsData.revenue?.payments_by_purpose || []).map(row => [row.purpose, row.currency, row.amount, row.count]));
+      rows.push([], ['Support tip currency', 'Amount', 'Payment count'], ...(analyticsData.revenue?.tips_by_currency || []).map(row => [row.currency, row.amount, row.count]));
+      rows.push([], ['Sold listing period', 'Currency', 'Sold item value (GMV)', 'Sales count'], ...(analyticsData.revenue?.gmv_series || []).map(row => [row.period, row.currency, row.amount, row.count]));
     } else {
       const metricByTab = { overview:['Events', row=>Number(row.users||0)+Number(row.listings||0)+Number(row.messages||0)], growth:['New users', row=>Number(row.users||0)], marketplace:['New listings', row=>Number(row.listings||0)], engagement:['Messages', row=>Number(row.messages||0)] };
       const [metricLabel, metric] = metricByTab[currentTab] || metricByTab.overview;
@@ -3186,7 +3211,7 @@ function toggleSidebar() {
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
     a.href     = url;
-    const rangeSuffix = ['geography', 'revenue'].includes(currentTab) ? 'all-time' : `${currentDays}d`;
+    const rangeSuffix = currentTab === 'geography' ? 'all-time' : `${currentDays}d`;
     a.download = `metups-${currentTab}-analytics-${rangeSuffix}-${new Date().toISOString().slice(0,10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
@@ -3196,7 +3221,7 @@ function toggleSidebar() {
   async function exportPDF() {
     if (!analyticsData) return;
     const tabNames = { overview:'Executive overview', growth:'Growth', marketplace:'Marketplace', engagement:'Engagement', geography:'Geography', revenue:'Revenue' };
-    const scope = currentTab === 'geography' ? 'Account location counts are all-time; the range does not filter them.' : currentTab === 'revenue' ? 'Revenue values are all-time estimates; daily revenue data is unavailable.' : 'Range applies to trend rows; KPI cards are all-time where labeled.';
+    const scope = currentTab === 'geography' ? 'Account location counts are all-time; the range does not filter them.' : currentTab === 'revenue' ? 'Verified payments use verification date; support tips are separate; sold-listing value is estimated GMV.' : 'Range applies to trend rows; KPI cards are all-time where labeled.';
     const sd = analyticsData.by_category || [];
     const cp = analyticsData.by_city || [];
 
@@ -3216,12 +3241,21 @@ function toggleSidebar() {
     const topListingRows = (analyticsData.top_listings || []).map(function(listing){
       return '<tr><td>'+esc(listing.title)+'</td><td>'+esc(listing.category || '—')+'</td><td>'+fmt(listing.views)+'</td></tr>';
     }).join('');
+    const paymentRows = (analyticsData.revenue?.payment_series || []).map(function(row){
+      return '<tr><td>'+esc(row.period)+'</td><td>'+esc(row.currency)+'</td><td>'+esc(formatCurrencyAmount(row.amount, row.currency))+'</td><td>'+fmt(row.count)+'</td></tr>';
+    }).join('');
+    const paymentPurposeRows = (analyticsData.revenue?.payments_by_purpose || []).map(function(row){
+      return '<tr><td>'+esc((row.purpose || 'Other').replace(/_/g, ' '))+'</td><td>'+esc(row.currency)+'</td><td>'+esc(formatCurrencyAmount(row.amount, row.currency))+'</td><td>'+fmt(row.count)+'</td></tr>';
+    }).join('');
+    const gmvRows = (analyticsData.revenue?.gmv_series || []).map(function(row){
+      return '<tr><td>'+esc(row.period)+'</td><td>'+fmt(row.count)+'</td><td>'+esc(formatCurrencyAmount(row.amount, row.currency))+'</td></tr>';
+    }).join('');
 
     let detailSection;
     if (currentTab === 'geography') {
       detailSection = '<h2>Top cities by accounts</h2><table><thead><tr><th>City</th><th>Accounts</th></tr></thead><tbody>'+cityRows+'</tbody></table>';
     } else if (currentTab === 'revenue') {
-      detailSection = '<h2>Revenue reporting note</h2><p>Daily revenue data is not available. Revenue cards above show all-time sold item values and an estimated fee projection.</p>';
+      detailSection = '<h2>Verified platform payments</h2><table><thead><tr><th>Period</th><th>Currency</th><th>Amount</th><th>Payments</th></tr></thead><tbody>'+paymentRows+'</tbody></table><h2>Verified payments by type</h2><table><thead><tr><th>Type</th><th>Currency</th><th>Amount</th><th>Payments</th></tr></thead><tbody>'+paymentPurposeRows+'</tbody></table><h2>Sold listing value (estimated GMV)</h2><table><thead><tr><th>Period</th><th>Items sold</th><th>Sold item value</th></tr></thead><tbody>'+gmvRows+'</tbody></table>';
     } else if (currentTab === 'overview') {
       detailSection = '<h2>Listings by category</h2><table><thead><tr><th>Category</th><th>Listings</th></tr></thead><tbody>'+sdRows+'</tbody></table><h2>Top listings by views</h2><table><thead><tr><th>Listing</th><th>Category</th><th>Views</th></tr></thead><tbody>'+topListingRows+'</tbody></table>';
     } else if (currentTab === 'marketplace') {
@@ -3233,7 +3267,7 @@ function toggleSidebar() {
       detailSection = '<h2>'+metricLabel+' by selected period</h2><table><thead><tr><th>Period</th><th>'+metricLabel+'</th></tr></thead><tbody>'+rows+'</tbody></table>';
     }
     const reportTitle = tabNames[currentTab] || tabNames.overview;
-    const reportScopeLine = ['geography', 'revenue'].includes(currentTab) ? scope : `Selected range: ${currentDays} days. ${scope}`;
+    const reportScopeLine = currentTab === 'geography' ? scope : `Selected range: ${currentDays} days. ${scope}`;
 
     const doc = [
       '<!DOCTYPE html>',

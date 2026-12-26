@@ -1750,7 +1750,22 @@ function updateNavGroups() {
 }
 
 async function loadMccPermissions() {
-  const result = await rpc('mcc_get_my_permissions', { p_token: token });
+  let result = await rpc('mcc_get_my_permissions', { p_token: token });
+  // A dashboard tab can outlive the server-side admin session (for example,
+  // after an admin session cleanup migration). If account auth is still live,
+  // mint a fresh admin token and retry before treating the account as denied.
+  if (result?.error === 'Unauthorized') {
+    sessionStorage.removeItem('admin_token');
+    if (await issueAdminSessionFromAccount()) {
+      const verification = await rpc('admin_verify', { p_token: token });
+      if (verification?.ok && verification.admin) {
+        adminInfo = verification.admin;
+        renderAdminHeader();
+        applyRoleVisibility();
+        result = await rpc('mcc_get_my_permissions', { p_token: token });
+      }
+    }
+  }
   if (!result?.ok) {
     console.warn('MCC permissions unavailable:', result?.error);
     mccPermissions = [];

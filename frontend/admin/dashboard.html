@@ -1227,17 +1227,19 @@
     <div class="table-card">
       <div class="table-header">
         <h3>Flagged Content</h3>
-        <select class="filter-select" id="flagStatus" onchange="loadFlags()">
+        <select class="filter-select" id="flagStatus" onchange="flagsCurrentPage=0;loadFlags()">
           <option value="pending">Pending</option>
+          <option value="all">All statuses</option>
           <option value="approved">Approved</option>
           <option value="removed">Removed</option>
         </select>
+        <select class="filter-select" id="flagAssignee" onchange="flagsCurrentPage=0;loadFlags()"><option value="all">All reviewers</option><option value="unassigned">Unassigned</option></select>
       </div>
       <table>
         <thead>
-          <tr><th>Product</th><th>Reason</th><th>Price</th><th>Flagged</th><th>Actions</th></tr>
+          <tr><th>Product</th><th>Report</th><th>Assigned reviewer</th><th>Price</th><th>Flagged</th><th>Actions</th></tr>
         </thead>
-        <tbody id="flagsBody"><tr><td colspan="5" class="empty-state">Loading reports…</td></tr></tbody>
+        <tbody id="flagsBody"><tr><td colspan="6" class="empty-state">Loading reports…</td></tr></tbody>
       </table>
       <div class="pagination">
         <span class="page-info" id="flagPageInfo">—</span>
@@ -3314,28 +3316,46 @@ async function restoreListing(id) {
 function flagsPage(dir) { flagsCurrentPage = Math.max(0, flagsCurrentPage + dir); loadFlags(); }
 async function loadFlags() {
   const status = document.getElementById('flagStatus')?.value || 'pending';
-  const data = await rpc('admin_get_flags', { p_token: token, p_status: status, p_page: flagsCurrentPage });
-  if (!data.ok) { document.getElementById('flagsBody').innerHTML = `<tr><td colspan="5" class="empty-state">${esc(data.error || 'Could not load reports.')}</td></tr>`; showToast(data.error, 'error'); return; }
+  const assigneeFilter = document.getElementById('flagAssignee')?.value || 'all';
+  const data = await rpc('admin_moderation_list', {
+    p_token: token,
+    p_status: status,
+    p_page: flagsCurrentPage,
+    p_assigned_admin_id: assigneeFilter !== 'all' && assigneeFilter !== 'unassigned' ? assigneeFilter : null,
+    p_unassigned: assigneeFilter === 'unassigned'
+  });
+  if (!data.ok) { document.getElementById('flagsBody').innerHTML = `<tr><td colspan="6" class="empty-state">${esc(data.error || 'Could not load reports.')}</td></tr>`; showToast(data.error, 'error'); return; }
+  const assigneeSelect = document.getElementById('flagAssignee');
+  const currentAssignee = assigneeSelect.value;
+  assigneeSelect.innerHTML = '<option value="all">All reviewers</option><option value="unassigned">Unassigned</option>' +
+    (data.assignees || []).map(a => '<option value="' + a.id + '">' + esc(a.name) + '</option>').join('');
+  if ([...assigneeSelect.options].some(option => option.value === currentAssignee)) assigneeSelect.value = currentAssignee;
   const total = parseInt(data.total) || 0;
   const pages = Math.ceil(total / 25);
   document.getElementById('flagPageInfo').textContent = `Page ${flagsCurrentPage + 1} of ${pages || 1} — ${fmt(total)} flags`;
   document.getElementById('flagPrev').disabled = flagsCurrentPage === 0;
   document.getElementById('flagNext').disabled = flagsCurrentPage >= pages - 1;
   if (!data.flags || !data.flags.length) {
-    document.getElementById('flagsBody').innerHTML = '<tr><td colspan="5" class="empty-state">No flags in this queue</td></tr>';
+    document.getElementById('flagsBody').innerHTML = '<tr><td colspan="6" class="empty-state">No flags in this queue</td></tr>';
     return;
   }
+  const canReviewFlags = mccCan('trust_safety', 'update');
   document.getElementById('flagsBody').innerHTML = data.flags.map(f => {
     return '<tr>' +
       '<td style="font-weight:600;color:var(--white)">' + esc(f.product_title||'—') + '</td>' +
-      '<td>' + esc(f.reason) + '</td>' +
+      '<td>' + esc(f.reason) + '<div style="font-size:.7rem;color:var(--text-muted);margin-top:4px">Reported by ' + esc(f.reporter_name || 'Account unavailable') + '</div></td>' +
+      '<td><select class="filter-select" style="font-size:.7rem;padding:3px 6px" ' + (f.status !== 'pending' || !canReviewFlags ? 'disabled' : '') + ' onchange="assignFlag(\'' + f.id + '\',this.value)"><option value="">Unassigned</option>' + (data.assignees || []).map(a => '<option value="' + a.id + '"' + (a.id === f.assigned_to ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</select></td>' +
       '<td>' + (f.product_price ? '$'+f.product_price : '—') + '</td>' +
       '<td style="font-size:.72rem;color:var(--text-muted)">' + f.created_at + '</td>' +
-      '<td>' +
-        '<button class="action-btn" onclick="resolveFlag(\'' + f.id + '\',\'approved\')">Approve</button> ' +
-        '<button class="action-btn danger" onclick="resolveFlag(\'' + f.id + '\',\'removed\')">Remove</button>' +
-      '</td></tr>';
+      '<td>' + (f.status === 'pending' && canReviewFlags
+        ? '<button class="action-btn" onclick="resolveFlag(\'' + f.id + '\',\'approved\')">Approve</button> <button class="action-btn danger" onclick="resolveFlag(\'' + f.id + '\',\'removed\')">Remove</button>'
+        : '<span class="badge ' + (f.status === 'removed' ? 'removed' : 'active') + '">' + esc(f.status) + '</span>') + '</td></tr>';
   }).join('');
+}
+async function assignFlag(flagId, reviewerId) {
+  const result = await rpc('admin_assign_flag', { p_token: token, p_flag_id: flagId, p_assigned_admin_id: reviewerId || null });
+  if (!result?.ok) { showToast(result?.error || 'Could not assign flag', 'error'); await loadFlags(); return; }
+  showToast(reviewerId ? 'Flag assigned' : 'Flag unassigned');
 }
 async function resolveFlag(flagId, resolution) {
   const reason = window.prompt('Enter the reason for this moderation decision (at least 8 characters):');

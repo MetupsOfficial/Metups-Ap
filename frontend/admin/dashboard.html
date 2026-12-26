@@ -3685,21 +3685,34 @@ async function loadOtherPayments() {
 }
 
 async function verifyPaidPayment(paymentId, action) {
-  if (!confirm(action === 'verify' ? 'Verify payment and apply the purchase?' : 'Reject this payment?')) return;
-  const result = await rpc('admin_verify_paid_payment', { p_token: token, p_payment_id: paymentId, p_action: action });
+  const reason = paymentReviewReason(action);
+  if (!reason) return;
+  const result = await rpc('admin_review_payment', { p_token: token, p_payment_id: paymentId, p_action: action, p_reason: reason });
   if (!result?.ok) { showToast(result?.error || 'Payment action failed', 'error'); return; }
   showToast(action === 'verify' ? 'Payment verified and purchase applied' : 'Payment rejected');
   loadOtherPayments();
 }
 
-async function verifySupport(paymentId, action) {
-  const label = action === 'verify' ? 'verify this payment and award the supporter badge?' : 'reject this payment?';
-  if (!confirm('Are you sure you want to ' + label)) return;
+function paymentReviewReason(action) {
+  const actionLabel = action === 'verify' ? 'verification' : 'rejection';
+  const reason = window.prompt('Enter the reason for this payment ' + actionLabel + ' (at least 8 characters):');
+  if (reason === null) return '';
+  if (reason.trim().length < 8) {
+    showToast('Enter a review reason of at least 8 characters', 'error');
+    return '';
+  }
+  return reason.trim();
+}
 
-  const res = await rpc('admin_verify_support', {
+async function verifySupport(paymentId, action) {
+  const reason = paymentReviewReason(action);
+  if (!reason) return;
+
+  const res = await rpc('admin_review_payment', {
     p_token:      token,
     p_payment_id: paymentId,
     p_action:     action,
+    p_reason:     reason,
   });
 
   if (res.ok) {

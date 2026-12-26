@@ -1299,10 +1299,16 @@
         <button class="page-btn" id="supportNext" onclick="supportPage(1)">Next →</button>
       </div>
     </div>
+    <div class="kpi-grid" id="paymentOpsKpis" style="margin:20px 0;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))"></div>
     <div class="table-card" style="margin-top:20px">
-      <div class="table-header"><h3>Other Payments</h3><button class="refresh-btn" onclick="loadOtherPayments()">Refresh</button></div>
-      <table><thead><tr><th>Purpose</th><th>User</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Action</th></tr></thead>
-        <tbody id="otherPaymentsBody"><tr><td colspan="7" class="empty-state">Loading…</td></tr></tbody></table>
+      <div class="table-header"><h3>Payment operations</h3>
+        <input class="search-input" id="paymentOpsSearch" type="search" placeholder="Search name, email, or reference" onkeydown="if(event.key==='Enter'){paymentOpsPage=0;loadOtherPayments()}">
+        <select class="filter-select" id="paymentOpsStatus" onchange="paymentOpsPage=0;loadOtherPayments()"><option value="all">All statuses</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select>
+        <select class="filter-select" id="paymentOpsPurpose" onchange="paymentOpsPage=0;loadOtherPayments()"><option value="all">All payment types</option><option value="plan_purchase">Seller plan</option><option value="extra_listings">Listing top-up</option><option value="verified_badge">Seller verification</option><option value="featured_listing">Listing promotion</option></select>
+        <button class="refresh-btn" onclick="paymentOpsPage=0;loadOtherPayments()">Refresh</button></div>
+      <table><thead><tr><th>Purpose</th><th>User</th><th>Amount</th><th>Provider / Method</th><th>Reference</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="otherPaymentsBody"><tr><td colspan="8" class="empty-state">Loading…</td></tr></tbody></table>
+      <div class="pagination"><span class="page-info" id="paymentOpsPageInfo">—</span><button class="page-btn" id="paymentOpsPrev" onclick="paymentOpsPage=Math.max(0,paymentOpsPage-1);loadOtherPayments()">← Prev</button><button class="page-btn" id="paymentOpsNext" onclick="paymentOpsPage++;loadOtherPayments()">Next →</button></div>
     </div>
   </div>
 
@@ -3645,14 +3651,37 @@ async function setTestAccountFeature(key, enabled) {
   showToast(`${key} ${enabled ? 'granted to account' : 'removed from account'}`);
 }
 
+let paymentOpsPage = 0;
 async function loadOtherPayments() {
   const body = document.getElementById('otherPaymentsBody');
   if (!body) return;
-  const data = await rpc('admin_get_payments', { p_token: token, p_purpose: null, p_page: 0 });
-  if (!data?.ok) { body.innerHTML = '<tr><td colspan="7" class="empty-state">' + esc(data?.error || 'Could not load payments') + '</td></tr>'; return; }
-  const rows = (data.payments || []).filter(p => p.purpose !== 'support_tip');
-  if (!rows.length) { body.innerHTML = '<tr><td colspan="7" class="empty-state">No other payments</td></tr>'; return; }
-  body.innerHTML = rows.map(p => '<tr><td>' + esc(p.purpose) + '</td><td>' + esc(p.name || '—') + '</td><td>$' + Number(p.amount).toFixed(2) + '</td><td>' + esc(p.method) + '</td><td>' + esc(p.reference || '—') + '</td><td>' + esc(p.status) + '</td><td>' + (p.status === 'pending' ? '<button class="action-btn" onclick="verifyPaidPayment(\'' + p.id + '\',\'verify\')">Verify</button> <button class="action-btn danger" onclick="verifyPaidPayment(\'' + p.id + '\',\'reject\')">Reject</button>' : '—') + '</td></tr>').join('');
+  const data = await rpc('admin_get_payment_queue', {
+    p_token: token,
+    p_status: document.getElementById('paymentOpsStatus')?.value || 'all',
+    p_purpose: document.getElementById('paymentOpsPurpose')?.value || 'all',
+    p_search: document.getElementById('paymentOpsSearch')?.value || '',
+    p_page: paymentOpsPage
+  });
+  if (!data?.ok) { body.innerHTML = '<tr><td colspan="8" class="empty-state">' + esc(data?.error || 'Could not load payments') + '</td></tr>'; return; }
+  const s = data.summary || {};
+  document.getElementById('paymentOpsKpis').innerHTML = [
+    { label: 'Pending', value: fmt(s.pending || 0) },
+    { label: 'Pending value', value: '$' + Number(s.pending_amount || 0).toFixed(2) },
+    { label: 'Verified', value: fmt(s.verified || 0) },
+    { label: 'Rejected', value: fmt(s.rejected || 0) }
+  ].map(k => '<div class="kpi-mini"><div class="kpi-label">' + k.label + '</div><div class="kpi-value">' + k.value + '</div></div>').join('');
+  const total = Number(data.total || 0), pages = Math.ceil(total / 50);
+  document.getElementById('paymentOpsPageInfo').textContent = 'Page ' + (paymentOpsPage + 1) + ' of ' + (pages || 1) + ' — ' + fmt(total) + ' payments';
+  document.getElementById('paymentOpsPrev').disabled = paymentOpsPage === 0;
+  document.getElementById('paymentOpsNext').disabled = paymentOpsPage >= pages - 1;
+  const rows = data.payments || [];
+  if (!rows.length) { body.innerHTML = '<tr><td colspan="8" class="empty-state">No matching payments</td></tr>'; return; }
+  body.innerHTML = rows.map(p => {
+    const reference = p.provider_reference || p.reference_number || p.reference || '—';
+    const method = [p.provider, p.payment_method || p.method].filter(Boolean).join(' / ') || '—';
+    const amount = (p.currency || 'USD') + ' ' + Number(p.amount || 0).toFixed(2);
+    return '<tr><td>' + esc(p.purpose) + '</td><td>' + esc(p.name || p.email || '—') + '<div style="font-size:.72rem;color:var(--text-muted)">' + esc(p.email || '') + '</div></td><td>' + esc(amount) + '</td><td>' + esc(method) + (p.provider_status ? '<div style="font-size:.72rem;color:var(--text-muted)">Provider: ' + esc(p.provider_status) + '</div>' : '') + '</td><td style="font-family:monospace;font-size:.75rem">' + esc(reference) + '</td><td>' + esc(p.created_at ? new Date(p.created_at).toLocaleDateString() : '—') + '</td><td>' + esc(p.status) + '</td><td>' + (p.status === 'pending' ? '<button class="action-btn" onclick="verifyPaidPayment(\'' + p.id + '\',\'verify\')">Verify</button> <button class="action-btn danger" onclick="verifyPaidPayment(\'' + p.id + '\',\'reject\')">Reject</button>' : '—') + '</td></tr>';
+  }).join('');
 }
 
 async function verifyPaidPayment(paymentId, action) {

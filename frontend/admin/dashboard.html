@@ -1026,6 +1026,11 @@
       <div class="nav-item" data-section="moderation" data-department="trust_safety" onclick="navigate('moderation')"><span class="icon">!</span> Trust &amp; safety<span class="nav-badge" id="flagBadge" style="display:none">0</span></div>
     </details>
     <details class="nav-group" open>
+      <summary class="nav-section">Customer success</summary>
+      <div class="nav-item" data-section="support-queue" data-department="customer_success" onclick="navigate('support-queue')"><span class="icon">?</span> Support queue</div>
+      <div class="nav-item" data-section="workspace" data-workspace="customer_success" data-department="customer_success" onclick="navigateWorkspace('customer_success')"><span class="icon">C</span> Success records</div>
+    </details>
+    <details class="nav-group" open>
       <summary class="nav-section">Payments</summary>
       <div class="nav-item" data-section="supporters" data-department="finance" onclick="navigate('supporters')"><span class="icon">$</span> Payments &amp; supporters<span class="nav-badge" id="supportBadge" style="display:none">0</span></div>
     </details>
@@ -1043,12 +1048,11 @@
     </details>
     <details class="nav-group">
       <summary class="nav-section">Operations records</summary>
-      <div class="nav-item" data-section="workspace" data-workspace="customer_success" data-department="customer_success" onclick="navigateWorkspace('customer_success')" data-min-role="1"><span class="icon">C</span> Customer success</div>
-      <div class="nav-item" data-section="workspace" data-workspace="growth" data-department="growth" onclick="navigateWorkspace('growth')" data-min-role="1"><span class="icon">G</span> Growth records</div>
-      <div class="nav-item" data-section="workspace" data-workspace="intelligence" data-department="intelligence" onclick="navigateWorkspace('intelligence')" data-min-role="1"><span class="icon">I</span> Intelligence records</div>
-      <div class="nav-item" data-section="workspace" data-workspace="knowledge" data-department="knowledge" onclick="navigateWorkspace('knowledge')" data-min-role="1"><span class="icon">K</span> Knowledge records</div>
-      <div class="nav-item" data-section="workspace" data-workspace="decisions" data-department="decisions" onclick="navigateWorkspace('decisions')" data-min-role="1"><span class="icon">D</span> Decision journal</div>
-      <div class="nav-item" data-section="workspace" data-workspace="roadmap" data-department="roadmap" onclick="navigateWorkspace('roadmap')" data-min-role="1"><span class="icon">R</span> Roadmap records</div>
+      <div class="nav-item" data-section="workspace" data-workspace="growth" data-department="growth" onclick="navigateWorkspace('growth')"><span class="icon">G</span> Growth records</div>
+      <div class="nav-item" data-section="workspace" data-workspace="intelligence" data-department="intelligence" onclick="navigateWorkspace('intelligence')"><span class="icon">I</span> Intelligence records</div>
+      <div class="nav-item" data-section="workspace" data-workspace="knowledge" data-department="knowledge" onclick="navigateWorkspace('knowledge')"><span class="icon">K</span> Knowledge records</div>
+      <div class="nav-item" data-section="workspace" data-workspace="decisions" data-department="decisions" onclick="navigateWorkspace('decisions')"><span class="icon">D</span> Decision journal</div>
+      <div class="nav-item" data-section="workspace" data-workspace="roadmap" data-department="roadmap" onclick="navigateWorkspace('roadmap')"><span class="icon">R</span> Roadmap records</div>
     </details>
   </nav>
 
@@ -1237,6 +1241,31 @@
     </div>
   </div>
 
+  <!-- ── Customer support queue ── -->
+  <div class="section" id="section-support-queue">
+    <div class="admin-page-head">
+      <div><div class="workspace-eyebrow">Customer success</div><h1>Support queue</h1><p>Log and coordinate support requests received through your existing customer channels.</p></div>
+      <button class="btn-primary" id="newSupportCaseBtn" onclick="openSupportCaseModal()">＋ Log request</button>
+    </div>
+    <div class="kpi-grid" id="supportQueueKpis" style="margin-bottom:20px"></div>
+    <div class="table-card">
+      <div class="table-header">
+        <h3>Cases</h3>
+        <input class="search-input" id="supportCaseSearch" type="search" placeholder="Search cases or requesters" onkeydown="if(event.key==='Enter')loadSupportQueue()">
+        <select class="filter-select" id="supportCaseStatus" onchange="supportQueuePage=0;loadSupportQueue()">
+          <option value="all">All statuses</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="waiting_on_customer">Waiting on customer</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
+        </select>
+        <select class="filter-select" id="supportCasePriority" onchange="supportQueuePage=0;loadSupportQueue()">
+          <option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option>
+        </select>
+        <select class="filter-select" id="supportCaseAssignee" onchange="supportQueuePage=0;loadSupportQueue()"><option value="">All assignees</option></select>
+      </div>
+      <table><thead><tr><th>Case</th><th>Requester</th><th>Priority</th><th>Status</th><th>Assigned to</th><th>Updated</th><th>Action</th></tr></thead>
+        <tbody id="supportCasesBody"><tr><td colspan="7" class="empty-state">Loading support cases…</td></tr></tbody></table>
+      <div class="pagination"><span class="page-info" id="supportCasesPageInfo">—</span><button class="page-btn" id="supportCasesPrev" onclick="supportQueuePage=Math.max(0,supportQueuePage-1);loadSupportQueue()">← Prev</button><button class="page-btn" id="supportCasesNext" onclick="supportQueuePage++;loadSupportQueue()">Next →</button></div>
+    </div>
+  </div>
+
   <!-- ── Supporters section ── -->
   <div class="section" id="section-supporters">
     <div class="admin-page-head"><div><div class="workspace-eyebrow">Payments</div><h1>Payments &amp; supporters</h1><p>Review supporter contributions and payment records.</p></div></div>
@@ -1298,7 +1327,7 @@
     <div class="table-card">
       <div class="table-header">
         <h3>Admin Accounts</h3>
-        <button class="refresh-btn" onclick="openCreateAdminModal()" style="color:var(--teal)">
+        <button class="refresh-btn" id="newAdminBtn" onclick="openCreateAdminModal()" style="color:var(--teal)">
           + New Admin
         </button>
       </div>
@@ -1374,6 +1403,37 @@
       <button class="btn-cancel" onclick="closeModal('banUserModal')">Cancel</button>
       <button class="btn-danger" onclick="confirmBan()">Suspend User</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="supportCaseCreateModal">
+  <div class="modal" style="max-width:620px;max-height:90vh;overflow-y:auto">
+    <h3>Log a support request</h3><p>Record an issue received from a customer by phone, email, or another channel.</p>
+    <label>Subject</label><input type="text" id="supportNewSubject" maxlength="200" placeholder="Short description of the issue">
+    <label>Requester name</label><input type="text" id="supportNewRequester" maxlength="160" placeholder="Customer or contact name">
+    <label>Requester email <span style="text-transform:none;letter-spacing:0">(optional)</span></label><input type="email" id="supportNewEmail" placeholder="customer@example.com">
+    <label>Received through</label><select id="supportNewSource"><option value="in_app">In app</option><option value="email">Email</option><option value="phone">Phone</option><option value="whatsapp">WhatsApp</option><option value="other">Other</option></select>
+    <label>Category</label><select id="supportNewCategory"><option value="general">General</option><option value="account">Account</option><option value="listing">Listing</option><option value="payments">Payments</option><option value="safety">Safety</option><option value="technical">Technical</option></select>
+    <label>Priority</label><select id="supportNewPriority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select>
+    <label>Request details</label><textarea id="supportNewDescription" rows="5" maxlength="8000" placeholder="What happened, and what does the customer need?"></textarea>
+    <div class="modal-actions"><button class="btn-cancel" onclick="closeModal('supportCaseCreateModal')">Cancel</button><button class="btn-primary" onclick="createSupportCase()">Create case</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="supportCaseDetailModal">
+  <div class="modal" style="max-width:760px;max-height:92vh;overflow-y:auto">
+    <h3 id="supportDetailTitle">Support case</h3><p id="supportDetailRequester"></p>
+    <div id="supportDetailDescription" style="white-space:pre-wrap;line-height:1.5;background:rgba(255,255,255,.04);border:1px solid var(--border);padding:12px;border-radius:8px;margin-bottom:16px"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+      <div><label>Status</label><select id="supportDetailStatus"><option value="open">Open</option><option value="in_progress">In progress</option><option value="waiting_on_customer">Waiting on customer</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></div>
+      <div><label>Priority</label><select id="supportDetailPriority"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></div>
+      <div><label>Assigned to</label><select id="supportDetailAssignee"></select></div>
+    </div>
+    <div class="modal-actions" style="margin-top:2px"><button class="btn-primary" onclick="saveSupportCase()">Save case</button></div>
+    <h4 style="margin:18px 0 8px">Response and activity history</h4>
+    <div id="supportCaseTimeline" style="display:grid;gap:8px;max-height:240px;overflow:auto"></div>
+    <label style="margin-top:16px">Internal note</label><textarea id="supportCaseNote" rows="3" maxlength="8000" placeholder="Add a staff-only note or record a response made through another channel"></textarea>
+    <div class="modal-actions"><button class="btn-cancel" onclick="closeModal('supportCaseDetailModal')">Close</button><button class="btn-primary" onclick="addSupportCaseNote()">Add note</button></div>
   </div>
 </div>
 
@@ -1693,10 +1753,11 @@ function navigate(section) {
     users:      'People & accounts',
     listings:   'Listings',
     moderation: 'Trust & safety',
+    'support-queue': 'Support queue',
     supporters: 'Payments & supporters',
     admins:     'Admin accounts',
     audit:      'Audit log',
-    'feature-flags': 'Release controls',
+    'feature-flags': 'Feature rollout',
   };
   document.getElementById('pageTitle').textContent = titles[section] || section;
 
@@ -1926,6 +1987,7 @@ function refreshCurrentSection() {
     'whatsapp-poster': () => loadPosterQueue(true),
     whatsapp: loadWhatsappStats,
     moderation: loadFlags,
+    'support-queue': loadSupportQueue,
     supporters: async () => { await Promise.all([loadSupporters(), loadOtherPayments()]); },
     'feature-flags': loadFeatureFlags,
     'test-access': loadTestAccess,
@@ -3208,21 +3270,23 @@ async function resolveFlag(flagId, resolution) {
 
 // ── Admins ────────────────────────────────────────────────────────
 async function loadAdmins() {
+  document.getElementById('newAdminBtn').style.display = adminInfo.role === 0 ? '' : 'none';
   const data = await rpc('admin_manage_admins', { p_token: token, p_action: 'list', p_target: {} });
   if (!data.ok) { document.getElementById('adminsBody').innerHTML = `<tr><td colspan="7" class="empty-state">${esc(data.error || 'Could not load admin accounts.')}</td></tr>`; showToast(data.error, 'error'); return; }
   if (!data.admins || !data.admins.length) {
     document.getElementById('adminsBody').innerHTML = '<tr><td colspan="7" class="empty-state">No admins found</td></tr>';
     return;
   }
+  const canManageAdminAccess = adminInfo.role === 0;
   document.getElementById('adminsBody').innerHTML = data.admins.map(a => {
-    const roleSelect = a.role > 0
+    const roleSelect = a.role > 0 && canManageAdminAccess
       ? '<select class="filter-select" style="font-size:.7rem;padding:3px 6px" onchange="changeRole(\'' + a.id + '\',this.value)">' +
           '<option value="1"' + (a.role==1?' selected':'') + '>Admin</option>' +
           '<option value="2"' + (a.role==2?' selected':'') + '>Moderator</option>' +
           '<option value="3"' + (a.role==3?' selected':'') + '>Analyst</option>' +
         '</select> ' +
         '<button class="action-btn danger" onclick="deactivateAdmin(\'' + a.id + '\')">Remove</button>'
-      : '<span style="color:var(--text-muted);font-size:.72rem">Super Admin</span>';
+      : '';
     return '<tr>' +
       '<td style="font-weight:600;color:var(--white)">' + esc(a.name) + '</td>' +
       '<td style="font-size:.75rem;color:var(--text-muted)">' + esc(a.email) + '</td>' +
@@ -3230,7 +3294,7 @@ async function loadAdmins() {
       '<td><span class="badge ' + (a.is_active?'active':'removed') + '">' + (a.is_active?'Active':'Inactive') + '</span></td>' +
       '<td style="font-size:.72rem;color:var(--text-muted)">' + (a.last_login_at||'Never') + '</td>' +
       '<td style="font-size:.72rem;color:var(--text-muted)">' + a.created_at + '</td>' +
-      '<td>' + roleSelect + (a.role > 0 ? ' <button class="action-btn" onclick="openPermissionsModal(\'' + a.id + '\')">MCC Access</button>' : '') + '</td>' +
+      '<td>' + roleSelect + (a.role > 0 && canManageAdminAccess ? ' <button class="action-btn" onclick="openPermissionsModal(\'' + a.id + '\')">Department access</button>' : '') + '</td>' +
       '</tr>';
   }).join('');
 }
@@ -3259,7 +3323,7 @@ const mccPermissionDepartments = [
   ['customer_success', 'Customer Success'], ['growth', 'Growth Department'], ['intelligence', 'Metups Intelligence'],
   ['knowledge', 'Knowledge Base'], ['decisions', 'Decision Journal'], ['roadmap', 'Vision & Roadmap'], ['trust_safety', 'Trust & Safety'],
   ['finance', 'Finance'], ['ai', 'AI Operations'], ['whatsapp_operations', 'WhatsApp Operations'],
-  ['release_management', 'Feature Management'], ['audit', 'Audit Log'], ['admin_access', 'Administrator Access'],
+  ['release_management', 'Feature Management'], ['audit', 'Audit Log'],
 ];
 async function openPermissionsModal(adminId) {
   document.getElementById('permissionAdminId').value = adminId;
@@ -3316,6 +3380,141 @@ async function loadAudit() {
 }
 
 
+
+// ── Customer support queue ────────────────────────────────────────
+let supportQueuePage = 0;
+let supportCaseAssignees = [];
+let selectedSupportCaseId = null;
+
+async function loadSupportQueue() {
+  const body = document.getElementById('supportCasesBody');
+  if (!body) return;
+  body.innerHTML = '<tr><td colspan="7" class="empty-state">Loading support cases…</td></tr>';
+  document.getElementById('newSupportCaseBtn').style.display = mccCan('customer_success', 'create') ? '' : 'none';
+  const data = await rpc('admin_support_list_cases', {
+    p_token: token,
+    p_search: document.getElementById('supportCaseSearch').value.trim(),
+    p_status: document.getElementById('supportCaseStatus').value,
+    p_priority: document.getElementById('supportCasePriority').value,
+    p_page: supportQueuePage,
+    p_assigned_admin_id: document.getElementById('supportCaseAssignee').value || null,
+  });
+  if (!data?.ok) {
+    body.innerHTML = `<tr><td colspan="7" class="empty-state">${esc(data?.error || 'Could not load support cases.')}</td></tr>`;
+    return;
+  }
+
+  supportCaseAssignees = data.assignees || [];
+  const assigneeFilter = document.getElementById('supportCaseAssignee');
+  const previousAssignee = assigneeFilter.value;
+  assigneeFilter.innerHTML = '<option value="">All assignees</option>' + supportCaseAssignees.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  assigneeFilter.value = supportCaseAssignees.some(a => a.id === previousAssignee) ? previousAssignee : '';
+  const summary = data.summary || {};
+  document.getElementById('supportQueueKpis').innerHTML = [
+    ['Open', summary.open || 0], ['In progress', summary.in_progress || 0],
+    ['Waiting on customer', summary.waiting_on_customer || 0], ['Urgent active', summary.urgent || 0],
+  ].map(([label, value]) => `<div class="kpi-card"><div class="kpi-label">${label}</div><div class="kpi-value">${fmt(value)}</div></div>`).join('');
+
+  const rows = data.cases || [];
+  body.innerHTML = rows.length ? rows.map(c => `<tr>
+    <td><strong>${esc(c.subject)}</strong><div style="font-size:.7rem;color:var(--text-muted)">${esc(c.category || 'general')}</div></td>
+    <td>${esc(c.requester_name)}<div style="font-size:.7rem;color:var(--text-muted)">${esc(c.requester_email || '')}</div></td>
+    <td><span class="badge ${c.priority === 'urgent' || c.priority === 'high' ? 'flagged' : 'active'}">${esc(c.priority)}</span></td>
+    <td><span class="badge ${c.status === 'resolved' || c.status === 'closed' ? 'sold' : c.status === 'waiting_on_customer' ? 'flagged' : 'pending'}">${esc(c.status.replaceAll('_', ' '))}</span></td>
+    <td>${esc(c.assignee_name || 'Unassigned')}</td>
+    <td style="font-size:.72rem;color:var(--text-muted)">${esc(new Date(c.updated_at).toLocaleString())}</td>
+    <td><button class="action-btn" onclick="openSupportCase('${c.id}')">Open</button></td>
+  </tr>`).join('') : '<tr><td colspan="7" class="empty-state">No support cases match these filters.</td></tr>';
+  const total = Number(data.total) || 0;
+  const pageCount = Math.max(1, Math.ceil(total / 30));
+  document.getElementById('supportCasesPageInfo').textContent = `${total ? supportQueuePage * 30 + 1 : 0}–${Math.min((supportQueuePage + 1) * 30, total)} of ${total} cases`;
+  document.getElementById('supportCasesPrev').disabled = supportQueuePage === 0;
+  document.getElementById('supportCasesNext').disabled = supportQueuePage >= pageCount - 1;
+}
+
+function openSupportCaseModal() {
+  ['supportNewSubject', 'supportNewRequester', 'supportNewEmail', 'supportNewDescription'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('supportNewCategory').value = 'general';
+  document.getElementById('supportNewPriority').value = 'normal';
+  document.getElementById('supportNewSource').value = 'other';
+  document.getElementById('supportCaseCreateModal').classList.add('show');
+}
+
+async function createSupportCase() {
+  const result = await rpc('admin_support_create_case', {
+    p_token: token,
+    p_subject: document.getElementById('supportNewSubject').value.trim(),
+    p_description: document.getElementById('supportNewDescription').value.trim(),
+    p_requester_name: document.getElementById('supportNewRequester').value.trim(),
+    p_requester_email: document.getElementById('supportNewEmail').value.trim() || null,
+    p_category: document.getElementById('supportNewCategory').value,
+    p_priority: document.getElementById('supportNewPriority').value,
+    p_source: document.getElementById('supportNewSource').value,
+  });
+  if (!result?.ok) return showToast(result?.error || 'Could not create support case', 'error');
+  closeModal('supportCaseCreateModal');
+  supportQueuePage = 0;
+  showToast('Support case logged');
+  await loadSupportQueue();
+  await openSupportCase(result.case_id);
+}
+
+async function openSupportCase(caseId) {
+  selectedSupportCaseId = caseId;
+  document.getElementById('supportDetailTitle').textContent = 'Loading case…';
+  document.getElementById('supportCaseTimeline').innerHTML = '<div class="empty-state">Loading history…</div>';
+  document.getElementById('supportCaseDetailModal').classList.add('show');
+  const result = await rpc('admin_support_get_case', { p_token: token, p_case_id: caseId });
+  if (!result?.ok) {
+    document.getElementById('supportDetailTitle').textContent = result?.error || 'Could not load case';
+    return;
+  }
+  const c = result.case;
+  document.getElementById('supportDetailTitle').textContent = c.subject;
+  document.getElementById('supportDetailRequester').textContent = `${c.requester_name}${c.requester_email ? ` · ${c.requester_email}` : ''} · ${c.category} · ${String(c.source || 'other').replaceAll('_', ' ')}`;
+  document.getElementById('supportDetailDescription').textContent = c.description;
+  document.getElementById('supportDetailStatus').value = c.status;
+  document.getElementById('supportDetailPriority').value = c.priority;
+  document.getElementById('supportDetailAssignee').innerHTML = '<option value="">Unassigned</option>' + supportCaseAssignees.map(a => `<option value="${a.id}" ${a.id === c.assigned_to ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+  const canUpdate = mccCan('customer_success', 'update');
+  ['supportDetailStatus', 'supportDetailPriority', 'supportDetailAssignee', 'supportCaseNote'].forEach(id => { document.getElementById(id).disabled = !canUpdate; });
+  document.querySelector('#supportCaseDetailModal .modal-actions button[onclick="saveSupportCase()"]').style.display = canUpdate ? '' : 'none';
+  document.querySelector('#supportCaseDetailModal .modal-actions button[onclick="addSupportCaseNote()"]').style.display = canUpdate ? '' : 'none';
+  document.getElementById('supportCaseTimeline').innerHTML = (result.events || []).length ? result.events.map(e => `
+    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:rgba(255,255,255,.025)">
+      <div style="display:flex;gap:8px;justify-content:space-between;font-size:.68rem;color:var(--text-muted)"><strong>${esc(e.actor_name || 'Staff')}</strong><span>${esc(new Date(e.created_at).toLocaleString())}</span></div>
+      <div style="font-size:.68rem;color:var(--teal);text-transform:uppercase;margin:5px 0">${esc(e.event_type.replaceAll('_', ' '))}</div>
+      <div style="font-size:.8rem;white-space:pre-wrap">${esc(e.body || '')}</div>
+    </div>`).join('') : '<div class="empty-state">No activity yet.</div>';
+}
+
+async function saveSupportCase() {
+  if (!selectedSupportCaseId) return;
+  const result = await rpc('admin_support_update_case', {
+    p_token: token,
+    p_case_id: selectedSupportCaseId,
+    p_status: document.getElementById('supportDetailStatus').value,
+    p_priority: document.getElementById('supportDetailPriority').value,
+    p_assigned_admin_id: document.getElementById('supportDetailAssignee').value || null,
+  });
+  if (!result?.ok) return showToast(result?.error || 'Could not update support case', 'error');
+  showToast('Support case updated');
+  supportQueuePage = 0;
+  await loadSupportQueue();
+  await openSupportCase(selectedSupportCaseId);
+}
+
+async function addSupportCaseNote() {
+  const note = document.getElementById('supportCaseNote').value.trim();
+  if (!note) return showToast('Write an internal note first', 'error');
+  const result = await rpc('admin_support_add_note', { p_token: token, p_case_id: selectedSupportCaseId, p_note: note });
+  if (!result?.ok) return showToast(result?.error || 'Could not save internal note', 'error');
+  document.getElementById('supportCaseNote').value = '';
+  showToast('Internal note added');
+  supportQueuePage = 0;
+  await loadSupportQueue();
+  await openSupportCase(selectedSupportCaseId);
+}
 
 // ── Supporters ────────────────────────────────────────────────────
 let supportCurrentPage = 0;

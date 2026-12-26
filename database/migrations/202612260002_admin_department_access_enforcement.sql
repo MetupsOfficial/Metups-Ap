@@ -8,7 +8,7 @@ ALTER TABLE public.mcc_admin_permissions
   CHECK (department IN (
     'executive', 'marketplace', 'people', 'customer_success', 'growth',
     'intelligence', 'knowledge', 'decisions', 'roadmap', 'trust_safety',
-    'finance', 'ai', 'whatsapp_operations', 'release_management', 'audit', 'admin_access'
+    'finance', 'ai', 'whatsapp_operations', 'release_management', 'audit'
   ));
 
 -- Role presets preserve the current dashboard's broad Admin, Moderator, and
@@ -65,7 +65,7 @@ BEGIN
     IF v_department IN (
       'executive', 'marketplace', 'people', 'customer_success', 'growth',
       'intelligence', 'knowledge', 'decisions', 'roadmap', 'trust_safety',
-      'finance', 'ai', 'whatsapp_operations', 'release_management', 'audit', 'admin_access'
+      'finance', 'ai', 'whatsapp_operations', 'release_management', 'audit'
     ) AND COALESCE((v_permission->>'read')::boolean, false) THEN
       INSERT INTO public.mcc_admin_permissions
         (admin_id, department, can_read, can_create, can_update, can_delete, created_by, updated_by)
@@ -236,23 +236,64 @@ END; $$;
 
 CREATE OR REPLACE FUNCTION public.admin_set_feature_flag(p_token text, p_key text, p_enabled boolean)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_admin record;
 BEGIN
+  SELECT * INTO v_admin FROM public._admin_check_token(p_token);
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Unauthorized'); END IF;
   IF NOT public.mcc_can_access(p_token, 'release_management', 'update') THEN RETURN jsonb_build_object('ok', false, 'error', 'Feature management update access required'); END IF;
-  RETURN public.admin_set_feature_flag_unchecked(p_token, p_key, p_enabled);
+  UPDATE public.feature_flags SET enabled = p_enabled, updated_at = now() WHERE key = p_key;
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Unknown feature flag'); END IF;
+  INSERT INTO public.audit_log (admin_id, admin_name, action, target_type, target_id, details)
+  VALUES (v_admin.admin_id, v_admin.admin_name, 'set_feature_flag', 'feature_flag', p_key,
+    jsonb_build_object('enabled', p_enabled));
+  RETURN jsonb_build_object('ok', true);
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.admin_get_test_accounts(p_token text, p_query text DEFAULT '')
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_admin record; v_accounts jsonb;
 BEGIN
+  SELECT * INTO v_admin FROM public._admin_check_token(p_token);
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Unauthorized'); END IF;
   IF NOT public.mcc_can_access(p_token, 'release_management', 'read') THEN RETURN jsonb_build_object('ok', false, 'error', 'Feature management access required'); END IF;
-  RETURN public.admin_get_test_accounts_unchecked(p_token, p_query);
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'email', x.email, 'overrides', x.overrides)
+    ORDER BY x.name), '[]'::jsonb) INTO v_accounts
+  FROM (
+    SELECT p.id, COALESCE(p.full_name, p.email, 'Account') AS name, p.email,
+      COALESCE((SELECT jsonb_object_agg(o.feature_key, o.enabled)
+        FROM public.profile_feature_overrides o WHERE o.user_id = p.id), '{}'::jsonb) AS overrides
+    FROM public.profiles p
+    WHERE COALESCE(p.full_name, '') ILIKE '%' || COALESCE(p_query, '') || '%'
+       OR COALESCE(p.email, '') ILIKE '%' || COALESCE(p_query, '') || '%'
+    ORDER BY p.created_at DESC LIMIT 50
+  ) x;
+  RETURN jsonb_build_object('ok', true, 'accounts', v_accounts,
+    'features', (SELECT COALESCE(jsonb_agg(to_jsonb(f) ORDER BY f.key), '[]'::jsonb) FROM public.feature_flags f));
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.admin_set_account_feature(p_token text, p_user_id uuid, p_key text, p_enabled boolean)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_admin record;
 BEGIN
+  SELECT * INTO v_admin FROM public._admin_check_token(p_token);
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Unauthorized'); END IF;
   IF NOT public.mcc_can_access(p_token, 'release_management', 'update') THEN RETURN jsonb_build_object('ok', false, 'error', 'Feature management update access required'); END IF;
-  RETURN public.admin_set_account_feature_unchecked(p_token, p_user_id, p_key, p_enabled);
+  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = p_user_id)
+     OR NOT EXISTS (SELECT 1 FROM public.feature_flags WHERE key = p_key) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Account or feature was not found');
+  END IF;
+  IF p_enabled THEN
+    INSERT INTO public.profile_feature_overrides (user_id, feature_key, enabled, granted_by)
+    VALUES (p_user_id, p_key, true, v_admin.admin_id)
+    ON CONFLICT (user_id, feature_key) DO UPDATE
+      SET enabled = true, granted_by = EXCLUDED.granted_by, updated_at = now();
+  ELSE
+    DELETE FROM public.profile_feature_overrides WHERE user_id = p_user_id AND feature_key = p_key;
+  END IF;
+  INSERT INTO public.audit_log (admin_id, admin_name, action, target_type, target_id, details)
+  VALUES (v_admin.admin_id, v_admin.admin_name, 'set_account_feature', 'profile', p_user_id::text,
+    jsonb_build_object('feature_key', p_key, 'enabled', p_enabled));
+  RETURN jsonb_build_object('ok', true);
 END; $$;
 
 CREATE OR REPLACE FUNCTION public.admin_get_whatsapp_stats(p_token text, p_days integer DEFAULT 30)
@@ -289,8 +330,8 @@ DECLARE v_admin record; v_result jsonb; v_profile_id uuid; v_role integer;
 BEGIN
   SELECT * INTO v_admin FROM public._admin_check_token(p_token);
   IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Unauthorized'); END IF;
-  IF p_action = 'list' AND NOT public.mcc_can_access(p_token, 'admin_access', 'read') THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'Administrator access management permission required');
+  IF p_action = 'list' AND v_admin.admin_role <> 0 THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Only a Super Admin can view administrator accounts');
   END IF;
   -- The underlying function retains the stronger Super Admin check for every
   -- grant, role change, and removal operation.

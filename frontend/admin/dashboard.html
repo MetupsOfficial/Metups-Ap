@@ -4017,10 +4017,18 @@ async function loadAudit() {
 }
 
 async function exportAudit() {
-  const data = await rpc('admin_search_audit', { p_token: token, ...auditFilters(), p_page: 0, p_export: true });
+  const filters = auditFilters();
+  const data = await rpc('admin_search_audit', { p_token: token, ...filters, p_page: 0, p_export: true });
   if (!data?.ok) { showToast(data?.error || 'Could not export audit log', 'error'); return; }
   const logs = data.logs || [];
   if (!logs.length) { showToast('No matching audit entries to export', 'error'); return; }
+  const total = Number(data.total) || logs.length;
+  const pageCount = Math.ceil(total / 1000);
+  for (let page = 1; page < pageCount; page++) {
+    const next = await rpc('admin_search_audit', { p_token: token, ...filters, p_page: page, p_export: true });
+    if (!next?.ok) { showToast(next?.error || 'Audit export stopped before all pages were downloaded', 'error'); return; }
+    logs.push(...(next.logs || []));
+  }
   const columns = ['admin', 'action', 'target', 'details', 'ip', 'time'];
   const csvCell = value => {
     let text = String(value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : value);
@@ -4034,8 +4042,8 @@ async function exportAudit() {
   link.download = 'metups-audit-' + new Date().toISOString().slice(0, 10) + '.csv';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  if (data.export_limited) showToast('Exported the first 10,000 matching entries', 'error');
-  else showToast('Audit CSV exported');
+  if (logs.length < total) showToast(`Exported ${fmt(logs.length)} of ${fmt(total)} matching entries; the audit log changed during export`, 'error');
+  else showToast(`Audit CSV exported (${fmt(logs.length)} entries)`);
 }
 
 

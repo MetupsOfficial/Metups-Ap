@@ -1361,6 +1361,15 @@
       <div class="pagination"><span class="page-info" id="adminDirectoryPageInfo">—</span><button class="page-btn" id="adminDirectoryPrev" onclick="adminDirectoryPage=Math.max(0,adminDirectoryPage-1);loadAdmins()">← Prev</button><button class="page-btn" id="adminDirectoryNext" onclick="adminDirectoryPage++;loadAdmins()">Next →</button></div>
     </div>
     <div class="table-card" style="margin-top:20px">
+      <div class="table-header" style="flex-wrap:wrap">
+        <h3>Access review cycle</h3>
+        <select id="adminAccessCycleSelect" class="filter-select" onchange="selectAdminAccessCycle(this.value)"><option value="">No cycle selected</option></select>
+        <span id="adminAccessCycleProgress" class="page-info">No review cycle is active.</span>
+        <input id="adminAccessCycleTitle" class="search-input" type="text" maxlength="120" placeholder="New cycle title" style="min-width:160px">
+        <input id="adminAccessCycleDue" class="filter-select" type="date" aria-label="Review cycle due date">
+        <button class="refresh-btn" onclick="startAdminAccessReviewCycle()">Start cycle</button>
+        <button class="refresh-btn" id="adminAccessCycleClose" onclick="closeAdminAccessReviewCycle()" disabled>Close cycle</button>
+      </div>
       <div class="kpi-grid" id="adminAccessSummary" style="padding:16px 16px 0;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"></div>
       <div class="table-header"><h3>Department access review</h3>
         <input class="search-input" id="adminAccessSearch" type="search" placeholder="Search admin or department" onkeydown="if(event.key==='Enter'){adminAccessPage=0;loadAdminAccessReview()}">
@@ -3527,6 +3536,8 @@ let adminSessionNames = {};
 let adminAccessPage = 0;
 let adminAccessHistoryPage = 0;
 let adminDirectoryPage = 0;
+let adminAccessCycleId = '';
+let adminAccessCycles = [];
 async function loadAdmins() {
   document.getElementById('newAdminBtn').style.display = adminInfo.role === 0 ? '' : 'none';
   const roleValue = document.getElementById('adminDirectoryRole')?.value || '';
@@ -3572,7 +3583,64 @@ async function loadAdmins() {
   document.getElementById('adminDirectoryPageInfo').textContent = `Page ${adminDirectoryPage + 1} of ${pages} · ${data.total || 0} administrators`;
   document.getElementById('adminDirectoryPrev').disabled = adminDirectoryPage <= 0;
   document.getElementById('adminDirectoryNext').disabled = adminDirectoryPage + 1 >= pages;
-  if (canManageAdminAccess) await Promise.all([loadAdminAccessReview(), loadAdminAccessHistory()]);
+  if (canManageAdminAccess) await Promise.all([loadAdminAccessCycles(), loadAdminAccessReview(), loadAdminAccessHistory()]);
+}
+async function loadAdminAccessCycles() {
+  const select = document.getElementById('adminAccessCycleSelect');
+  if (!select) return;
+  const result = await rpc('mcc_list_admin_access_review_cycles', { p_token: token });
+  if (!result?.ok) {
+    document.getElementById('adminAccessCycleProgress').textContent = result?.error || 'Could not load review cycles.';
+    return;
+  }
+  adminAccessCycles = result.cycles || [];
+  const selected = adminAccessCycles.find(cycle => cycle.id === adminAccessCycleId && cycle.is_open)
+    || adminAccessCycles.find(cycle => cycle.is_open);
+  adminAccessCycleId = selected?.id || '';
+  select.innerHTML = '<option value="">No cycle selected</option>' + adminAccessCycles.map(cycle =>
+    `<option value="${esc(cycle.id)}"${cycle.id === adminAccessCycleId ? ' selected' : ''}>${esc(cycle.title)} · ${fmt(cycle.completed_items)}/${fmt(cycle.total_items)}${cycle.is_open ? ' · Open' : ' · Closed'}</option>`
+  ).join('');
+  const closeButton = document.getElementById('adminAccessCycleClose');
+  closeButton.disabled = !selected;
+  if (selected) {
+    const due = new Date(selected.due_at).toLocaleDateString();
+    document.getElementById('adminAccessCycleProgress').textContent = `${selected.completed_items} of ${selected.total_items} grants reviewed · due ${due}${selected.is_overdue ? ' · overdue' : ''}`;
+  } else {
+    document.getElementById('adminAccessCycleProgress').textContent = adminAccessCycles.length
+      ? 'No open cycle. Select a past cycle to inspect its completion, or start a new cycle.'
+      : 'No review cycle has been started.';
+  }
+}
+function selectAdminAccessCycle(cycleId) {
+  adminAccessCycleId = cycleId;
+  const cycle = adminAccessCycles.find(item => item.id === cycleId);
+  document.getElementById('adminAccessCycleClose').disabled = !cycle?.is_open;
+  document.getElementById('adminAccessCycleProgress').textContent = cycle
+    ? `${cycle.completed_items} of ${cycle.total_items} grants reviewed · due ${new Date(cycle.due_at).toLocaleDateString()}${cycle.is_overdue ? ' · overdue' : ''}${cycle.is_open ? '' : ' · closed'}`
+    : adminAccessCycles.length ? 'No cycle selected.' : 'No review cycle has been started.';
+}
+async function startAdminAccessReviewCycle() {
+  const title = document.getElementById('adminAccessCycleTitle').value.trim();
+  const dueDate = document.getElementById('adminAccessCycleDue').value;
+  if (!title || !dueDate) { showToast('Enter a cycle title and due date', 'error'); return; }
+  const dueAt = new Date(`${dueDate}T23:59:59`).toISOString();
+  const result = await rpc('mcc_start_admin_access_review_cycle', { p_token: token, p_title: title, p_due_at: dueAt });
+  if (!result?.ok) { showToast(result?.error || 'Could not start access review cycle', 'error'); return; }
+  adminAccessCycleId = result.cycle_id;
+  document.getElementById('adminAccessCycleTitle').value = '';
+  showToast(`Review cycle started with ${result.items} grants`);
+  await loadAdminAccessCycles();
+}
+async function closeAdminAccessReviewCycle() {
+  const cycle = adminAccessCycles.find(item => item.id === adminAccessCycleId && item.is_open);
+  if (!cycle) return;
+  const pending = Number(cycle.pending_items || 0);
+  if (!confirm(`Close “${cycle.title}” with ${pending} grant${pending === 1 ? '' : 's'} still pending?`)) return;
+  const result = await rpc('mcc_close_admin_access_review_cycle', { p_token: token, p_cycle_id: cycle.id });
+  if (!result?.ok) { showToast(result?.error || 'Could not close access review cycle', 'error'); return; }
+  adminAccessCycleId = '';
+  showToast('Access review cycle closed');
+  await loadAdminAccessCycles();
 }
 async function loadAdminAccessReview() {
   const body = document.getElementById('adminAccessReviewBody');
@@ -3611,14 +3679,24 @@ async function loadAdminAccessReview() {
   document.getElementById('adminAccessNext').disabled = adminAccessPage + 1 >= pages;
 }
 async function reviewAdminAccess(adminId, department, decision) {
+  const selectedCycle = adminAccessCycles.find(cycle => cycle.id === adminAccessCycleId);
+  if (selectedCycle && !selectedCycle.is_open) {
+    showToast('This review cycle is closed. Select no cycle to make a separate access decision.', 'error');
+    return;
+  }
   if (decision === 'revoke' && !confirm(`Revoke ${department.replaceAll('_', ' ')} access for this administrator?`)) return;
   const reason = window.prompt(`Why are you recording this ${decision} decision? (At least 8 characters)`);
   if (reason === null) return;
   if (reason.trim().length < 8) { showToast('Enter a review reason of at least 8 characters', 'error'); return; }
-  const result = await rpc('mcc_review_admin_access', {
-    p_token: token, p_admin_id: adminId, p_department: department,
-    p_decision: decision, p_reason: reason.trim(),
-  });
+  const result = adminAccessCycleId
+    ? await rpc('mcc_review_admin_access_cycle', {
+        p_token: token, p_cycle_id: adminAccessCycleId, p_admin_id: adminId,
+        p_department: department, p_decision: decision, p_reason: reason.trim(),
+      })
+    : await rpc('mcc_review_admin_access', {
+        p_token: token, p_admin_id: adminId, p_department: department,
+        p_decision: decision, p_reason: reason.trim(),
+      });
   if (!result?.ok) { showToast(result?.error || 'Could not record access review', 'error'); return; }
   showToast(decision === 'revoke' ? 'Access revoked and review recorded' : 'Access retained and review recorded');
   await loadAdmins();

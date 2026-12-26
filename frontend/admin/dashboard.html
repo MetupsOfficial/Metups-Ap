@@ -1499,7 +1499,7 @@
 
 <div class="modal-overlay" id="permissionsModal">
   <div class="modal" style="max-width:760px;max-height:90vh;overflow-y:auto">
-    <h3>Department Access</h3><p>Choose which areas this admin can view and what actions they can take. Saving applies this access set; changing their role resets it to that role’s preset. Super Admins always have full access.</p>
+    <h3>Department Access</h3><p>Choose which areas this admin can use and when each grant expires. Leave expiry blank for ongoing access. Expired grants stop working automatically. Changing the admin role resets access to that role’s preset. Super Admins always have full access.</p>
     <input type="hidden" id="permissionAdminId">
     <div id="permissionGrid" style="margin-top:16px"></div>
     <div class="modal-actions"><button class="btn-cancel" onclick="closeModal('permissionsModal')">Cancel</button><button class="btn-primary" onclick="saveAdminPermissions()">Save Access</button></div>
@@ -3585,23 +3585,34 @@ async function openPermissionsModal(adminId) {
   const result = await rpc('mcc_get_admin_permissions', { p_token: token, p_admin_id: adminId });
   if (!result?.ok) { document.getElementById('permissionGrid').innerHTML = `<div style="color:var(--error)">${esc(result?.error || 'Could not load access')}</div>`; return; }
   const grants = result.permissions || [];
-  document.getElementById('permissionGrid').innerHTML = `<table><thead><tr><th>Department</th><th>View</th><th>Create</th><th>Edit</th><th>Delete</th></tr></thead><tbody>${mccPermissionDepartments.map(([key, label]) => {
+  document.getElementById('permissionGrid').innerHTML = `<table><thead><tr><th>Department</th><th>View</th><th>Create</th><th>Edit</th><th>Delete</th><th>Expires</th></tr></thead><tbody>${mccPermissionDepartments.map(([key, label]) => {
     const grant = grants.find(item => item.department === key) || {};
     const box = action => `<input type="checkbox" data-permission="${key}" data-action="${action}" ${grant[action] ? 'checked' : ''} ${action !== 'read' && !grant.read ? 'disabled' : ''} onchange="syncPermissionRow('${key}')">`;
-    return `<tr><td style="font-weight:600;color:var(--white)">${label}</td><td>${box('read')}</td><td>${box('create')}</td><td>${box('update')}</td><td>${box('delete')}</td></tr>`;
+    const expiry = toLocalDateTimeValue(grant.expires_at);
+    const expired = grant.expires_at && new Date(grant.expires_at).getTime() <= Date.now();
+    return `<tr><td style="font-weight:600;color:var(--white)">${label}</td><td>${box('read')}</td><td>${box('create')}</td><td>${box('update')}</td><td>${box('delete')}</td><td><input type="datetime-local" data-permission-expiry="${key}" value="${expiry}" ${!grant.read ? 'disabled' : ''} style="min-width:190px;font-size:.72rem;padding:5px">${expired ? '<small style="display:block;color:var(--error)">Expired — set a future date to reactivate</small>' : ''}</td></tr>`;
   }).join('')}</tbody></table>`;
+}
+function toLocalDateTimeValue(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 function syncPermissionRow(department) {
   const boxes = [...document.querySelectorAll(`[data-permission="${department}"]`)];
   const read = boxes.find(box => box.dataset.action === 'read');
   boxes.filter(box => box !== read).forEach(box => { box.disabled = !read.checked; if (!read.checked) box.checked = false; });
+  const expiry = document.querySelector(`[data-permission-expiry="${department}"]`);
+  if (expiry) { expiry.disabled = !read.checked; if (!read.checked) expiry.value = ''; }
 }
 async function saveAdminPermissions() {
   const reason = accessChangeReason('change department permissions');
   if (!reason) return;
   const permissions = mccPermissionDepartments.map(([department]) => {
     const value = action => document.querySelector(`[data-permission="${department}"][data-action="${action}"]`)?.checked || false;
-    return { department, read: value('read'), create: value('create'), update: value('update'), delete: value('delete') };
+    const expiry = document.querySelector(`[data-permission-expiry="${department}"]`)?.value;
+    return { department, read: value('read'), create: value('create'), update: value('update'), delete: value('delete'), expires_at: expiry ? new Date(expiry).toISOString() : null };
   }).filter(permission => permission.read);
   const result = await rpc('mcc_save_admin_permissions', { p_token: token, p_admin_id: document.getElementById('permissionAdminId').value, p_permissions: permissions, p_reason: reason });
   if (!result?.ok) return showToast(result?.error || 'Could not save MCC access', 'error');

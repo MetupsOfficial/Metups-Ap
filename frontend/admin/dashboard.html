@@ -3092,7 +3092,7 @@ async function loadListings() {
   document.getElementById('listingsBody').innerHTML = data.listings.map(l => {
     const flagBadge = l.flagged ? ' <span class="badge flagged">Flagged</span>' : '';
     const actionBtn = l.status === 'active'
-      ? '<button class="action-btn danger" onclick="removeListing(\'' + l.id + '\')">Remove</button>'
+      ? '<button class="action-btn" onclick="markListingSold(\'' + l.id + '\')">Mark sold</button> <button class="action-btn danger" onclick="removeListing(\'' + l.id + '\')">Remove</button>'
       : l.status === 'removed'
       ? '<button class="action-btn" onclick="restoreListing(\'' + l.id + '\')">Restore</button>'
       : '—';
@@ -3109,6 +3109,12 @@ async function removeListing(id) {
   if (!confirm('Remove this listing?')) return;
   const res = await rpc('admin_action', { p_token: token, p_action: 'remove_listing', p_target_type: 'listing', p_target_id: id, p_details: { reason: 'Admin removed' } });
   if (res.ok) { showToast('Listing removed'); loadListings(); } else showToast(res.error, 'error');
+}
+async function markListingSold(id) {
+  if (!confirm('Mark this listing as sold? It will be removed from active marketplace results.')) return;
+  const res = await rpc('admin_mark_listing_sold', { p_token: token, p_listing_id: id });
+  if (res?.ok) { showToast('Listing marked as sold'); await loadListings(); }
+  else showToast(res?.error || 'Could not mark listing as sold', 'error');
 }
 async function restoreListing(id) {
   const res = await rpc('admin_action', { p_token: token, p_action: 'restore_listing', p_target_type: 'listing', p_target_id: id, p_details: {} });

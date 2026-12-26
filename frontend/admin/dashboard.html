@@ -1355,6 +1355,18 @@
         <tbody id="adminsBody"><tr><td colspan="7" class="empty-state">Loading admin accounts…</td></tr></tbody>
       </table>
     </div>
+    <div class="table-card" style="margin-top:20px">
+      <div class="table-header"><h3>Department access review</h3>
+        <input class="search-input" id="adminAccessSearch" type="search" placeholder="Search admin or department" onkeydown="if(event.key==='Enter'){adminAccessPage=0;loadAdminAccessReview()}">
+        <select class="filter-select" id="adminAccessStatus" onchange="adminAccessPage=0;loadAdminAccessReview()">
+          <option value="all">All grants</option><option value="expired">Expired</option><option value="expiring">Expires within 30 days</option><option value="scheduled">Later expiry</option><option value="ongoing">No expiry</option>
+        </select>
+        <button class="refresh-btn" onclick="adminAccessPage=0;loadAdminAccessReview()">Refresh</button>
+      </div>
+      <table><thead><tr><th>Administrator</th><th>Department</th><th>Permissions</th><th>Expires</th><th>Status</th><th></th></tr></thead>
+        <tbody id="adminAccessReviewBody"><tr><td colspan="6" class="empty-state">Loading access review…</td></tr></tbody></table>
+      <div class="pagination"><span class="page-info" id="adminAccessPageInfo">—</span><button class="page-btn" id="adminAccessPrev" onclick="adminAccessPage=Math.max(0,adminAccessPage-1);loadAdminAccessReview()">← Prev</button><button class="page-btn" id="adminAccessNext" onclick="adminAccessPage++;loadAdminAccessReview()">Next →</button></div>
+    </div>
   </div>
 
   <!-- ── Audit Log section ── -->
@@ -3476,6 +3488,7 @@ async function resolveFlag(flagId, resolution) {
 
 // ── Admins ────────────────────────────────────────────────────────
 let adminSessionNames = {};
+let adminAccessPage = 0;
 async function loadAdmins() {
   document.getElementById('newAdminBtn').style.display = adminInfo.role === 0 ? '' : 'none';
   const data = await rpc('admin_manage_admins', { p_token: token, p_action: 'list', p_target: {} });
@@ -3508,6 +3521,33 @@ async function loadAdmins() {
       '<td>' + roleSelect + sessionsButton + (a.role > 0 && canManageAdminAccess ? ' <button class="action-btn" onclick="openPermissionsModal(\'' + a.id + '\')">Department access</button>' : '') + '</td>' +
       '</tr>';
   }).join('');
+  if (canManageAdminAccess) await loadAdminAccessReview();
+}
+async function loadAdminAccessReview() {
+  const body = document.getElementById('adminAccessReviewBody');
+  if (!body) return;
+  body.innerHTML = '<tr><td colspan="6" class="empty-state">Loading access review…</td></tr>';
+  const result = await rpc('mcc_admin_access_review', {
+    p_token: token,
+    p_status: document.getElementById('adminAccessStatus')?.value || 'all',
+    p_search: document.getElementById('adminAccessSearch')?.value.trim() || '',
+    p_page: adminAccessPage,
+  });
+  if (!result?.ok) {
+    body.innerHTML = `<tr><td colspan="6" class="empty-state">${esc(result?.error || 'Could not load access review')}</td></tr>`;
+    return;
+  }
+  const rows = result.rows || [];
+  body.innerHTML = rows.length ? rows.map(row => {
+    const status = row.state === 'expired' ? 'Expired' : row.state === 'expiring' ? 'Expires soon' : row.state === 'scheduled' ? 'Scheduled' : 'Ongoing';
+    const badge = row.state === 'expired' ? 'banned' : row.state === 'expiring' ? 'pending' : 'active';
+    const permissions = ['read', 'create', 'update', 'delete'].filter(key => row[key]).map(key => key === 'read' ? 'View' : key === 'update' ? 'Edit' : key[0].toUpperCase() + key.slice(1)).join(', ');
+    return `<tr><td><div style="font-weight:600;color:var(--white)">${esc(row.admin_name)}</div><small style="color:var(--text-muted)">${esc(row.email || '')}</small></td><td>${esc(row.department.replaceAll('_', ' '))}</td><td>${esc(permissions || 'None')}</td><td>${row.expires_at ? esc(new Date(row.expires_at).toLocaleString()) : '—'}</td><td><span class="badge ${badge}">${status}</span></td><td><button class="action-btn" onclick="openPermissionsModal('${row.admin_id}')">Manage</button></td></tr>`;
+  }).join('') : '<tr><td colspan="6" class="empty-state">No grants match this review filter.</td></tr>';
+  const pages = Math.max(1, Math.ceil((result.total || 0) / (result.page_size || 50)));
+  document.getElementById('adminAccessPageInfo').textContent = `Page ${adminAccessPage + 1} of ${pages} · ${result.total || 0} grants`;
+  document.getElementById('adminAccessPrev').disabled = adminAccessPage <= 0;
+  document.getElementById('adminAccessNext').disabled = adminAccessPage + 1 >= pages;
 }
 function openCreateAdminModal() { document.getElementById('createAdminModal').classList.add('show'); }
 async function createAdmin() {
@@ -3616,7 +3656,7 @@ async function saveAdminPermissions() {
   }).filter(permission => permission.read);
   const result = await rpc('mcc_save_admin_permissions', { p_token: token, p_admin_id: document.getElementById('permissionAdminId').value, p_permissions: permissions, p_reason: reason });
   if (!result?.ok) return showToast(result?.error || 'Could not save MCC access', 'error');
-  closeModal('permissionsModal'); showToast('Department access updated');
+  closeModal('permissionsModal'); showToast('Department access updated'); await loadAdminAccessReview();
 }
 
 // ── Audit Log ─────────────────────────────────────────────────────

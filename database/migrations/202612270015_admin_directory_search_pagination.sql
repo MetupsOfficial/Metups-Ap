@@ -53,6 +53,7 @@ DECLARE
   v_search text := lower(btrim(COALESCE(p_search, '')));
   v_status text := COALESCE(NULLIF(p_status, ''), 'all');
   v_page integer := GREATEST(COALESCE(p_page, 0), 0);
+  v_offset bigint := GREATEST(COALESCE(p_page, 0), 0)::bigint * 50;
 BEGIN
   SELECT * INTO v_admin FROM public._admin_check_token(p_token);
   IF NOT FOUND OR v_admin.admin_role <> 0 THEN
@@ -118,7 +119,7 @@ BEGIN
       AND (p_role IS NULL OR role = p_role)
       AND (v_search = '' OR lower(COALESCE(name, '') || ' ' || COALESCE(email, '')) LIKE '%' || v_search || '%')
     ORDER BY role, is_active DESC, lower(COALESCE(name, email, ''))
-    LIMIT 50 OFFSET v_page * 50
+    LIMIT 50 OFFSET v_offset
   ) page;
 
   RETURN jsonb_build_object('ok', true, 'admins', v_rows, 'total', v_total, 'page', v_page, 'page_size', 50);

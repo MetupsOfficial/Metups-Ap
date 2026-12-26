@@ -1365,12 +1365,12 @@
       <div class="table-header"><h3>Department access review</h3>
         <input class="search-input" id="adminAccessSearch" type="search" placeholder="Search admin or department" onkeydown="if(event.key==='Enter'){adminAccessPage=0;loadAdminAccessReview()}">
         <select class="filter-select" id="adminAccessStatus" onchange="adminAccessPage=0;loadAdminAccessReview()">
-          <option value="all">All grants</option><option value="expired">Expired</option><option value="expiring">Expires within 30 days</option><option value="scheduled">Later expiry</option><option value="ongoing">No expiry</option>
+          <option value="all">All grants</option><option value="unreviewed">Unreviewed or changed</option><option value="review_due">Review overdue (90+ days)</option><option value="expired">Expired</option><option value="expiring">Expires within 30 days</option><option value="scheduled">Later expiry</option><option value="ongoing">No expiry</option>
         </select>
         <button class="refresh-btn" onclick="adminAccessPage=0;loadAdminAccessReview()">Refresh</button>
       </div>
-      <table><thead><tr><th>Administrator</th><th>Department</th><th>Permissions</th><th>Expires</th><th>Status</th><th></th></tr></thead>
-        <tbody id="adminAccessReviewBody"><tr><td colspan="6" class="empty-state">Loading access review…</td></tr></tbody></table>
+      <table><thead><tr><th>Administrator</th><th>Department</th><th>Permissions</th><th>Expires</th><th>Grant status</th><th>Last reviewed</th><th>Review action</th></tr></thead>
+        <tbody id="adminAccessReviewBody"><tr><td colspan="7" class="empty-state">Loading access review…</td></tr></tbody></table>
       <div class="pagination"><span class="page-info" id="adminAccessPageInfo">—</span><button class="page-btn" id="adminAccessPrev" onclick="adminAccessPage=Math.max(0,adminAccessPage-1);loadAdminAccessReview()">← Prev</button><button class="page-btn" id="adminAccessNext" onclick="adminAccessPage++;loadAdminAccessReview()">Next →</button></div>
     </div>
     <div class="table-card" style="margin-top:20px">
@@ -3571,7 +3571,7 @@ async function loadAdmins() {
 async function loadAdminAccessReview() {
   const body = document.getElementById('adminAccessReviewBody');
   if (!body) return;
-  body.innerHTML = '<tr><td colspan="6" class="empty-state">Loading access review…</td></tr>';
+  body.innerHTML = '<tr><td colspan="7" class="empty-state">Loading access review…</td></tr>';
   const result = await rpc('mcc_admin_access_review', {
     p_token: token,
     p_status: document.getElementById('adminAccessStatus')?.value || 'all',
@@ -3579,26 +3579,43 @@ async function loadAdminAccessReview() {
     p_page: adminAccessPage,
   });
   if (!result?.ok) {
-    body.innerHTML = `<tr><td colspan="6" class="empty-state">${esc(result?.error || 'Could not load access review')}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="7" class="empty-state">${esc(result?.error || 'Could not load access review')}</td></tr>`;
     return;
   }
   const summary = result.summary || {};
   document.getElementById('adminAccessSummary').innerHTML = [
     ['Department grants', summary.total || 0], ['Expired', summary.expired || 0],
     ['Expiring in 30 days', summary.expiring || 0], ['Scheduled', summary.scheduled || 0],
-    ['Ongoing', summary.ongoing || 0],
+    ['Ongoing', summary.ongoing || 0], ['Unreviewed or changed', summary.unreviewed || 0],
+    ['Review overdue', summary.review_due || 0],
   ].map(([label, value]) => `<div class="kpi-card"><div class="kpi-label">${label}</div><div class="kpi-value">${fmt(value)}</div></div>`).join('');
   const rows = result.rows || [];
   body.innerHTML = rows.length ? rows.map(row => {
     const status = row.state === 'expired' ? 'Expired' : row.state === 'expiring' ? 'Expires soon' : row.state === 'scheduled' ? 'Scheduled' : 'Ongoing';
     const badge = row.state === 'expired' ? 'banned' : row.state === 'expiring' ? 'pending' : 'active';
     const permissions = ['read', 'create', 'update', 'delete'].filter(key => row[key]).map(key => key === 'read' ? 'View' : key === 'update' ? 'Edit' : key[0].toUpperCase() + key.slice(1)).join(', ');
-    return `<tr><td><div style="font-weight:600;color:var(--white)">${esc(row.admin_name)}</div><small style="color:var(--text-muted)">${esc(row.email || '')}</small></td><td>${esc(row.department.replaceAll('_', ' '))}</td><td>${esc(permissions || 'None')}</td><td>${row.expires_at ? esc(new Date(row.expires_at).toLocaleString()) : '—'}</td><td><span class="badge ${badge}">${status}</span></td><td><button class="action-btn" onclick="openPermissionsModal('${row.admin_id}')">Manage</button></td></tr>`;
-  }).join('') : '<tr><td colspan="6" class="empty-state">No grants match this review filter.</td></tr>';
+    const reviewStatus = row.review_state === 'unreviewed' ? 'Unreviewed' : row.review_state === 'review_due' ? 'Overdue' : 'Reviewed';
+    const reviewBadge = row.review_state === 'unreviewed' || row.review_state === 'review_due' ? 'pending' : 'active';
+    const reviewedAt = row.reviewed_at ? new Date(row.reviewed_at).toLocaleString() : '—';
+    return `<tr><td><div style="font-weight:600;color:var(--white)">${esc(row.admin_name)}</div><small style="color:var(--text-muted)">${esc(row.email || '')}</small></td><td>${esc(row.department.replaceAll('_', ' '))}</td><td>${esc(permissions || 'None')}</td><td>${row.expires_at ? esc(new Date(row.expires_at).toLocaleString()) : '—'}</td><td><span class="badge ${badge}">${status}</span></td><td><span class="badge ${reviewBadge}">${reviewStatus}</span><br><small style="color:var(--text-muted)">${esc(reviewedAt)}</small></td><td><button class="action-btn" onclick="reviewAdminAccess('${row.admin_id}','${esc(row.department)}','retain')">Retain</button> <button class="action-btn danger" onclick="reviewAdminAccess('${row.admin_id}','${esc(row.department)}','revoke')">Revoke</button> <button class="action-btn" onclick="openPermissionsModal('${row.admin_id}')">Manage</button></td></tr>`;
+  }).join('') : '<tr><td colspan="7" class="empty-state">No grants match this review filter.</td></tr>';
   const pages = Math.max(1, Math.ceil((result.total || 0) / (result.page_size || 50)));
   document.getElementById('adminAccessPageInfo').textContent = `Page ${adminAccessPage + 1} of ${pages} · ${result.total || 0} grants`;
   document.getElementById('adminAccessPrev').disabled = adminAccessPage <= 0;
   document.getElementById('adminAccessNext').disabled = adminAccessPage + 1 >= pages;
+}
+async function reviewAdminAccess(adminId, department, decision) {
+  if (decision === 'revoke' && !confirm(`Revoke ${department.replaceAll('_', ' ')} access for this administrator?`)) return;
+  const reason = window.prompt(`Why are you recording this ${decision} decision? (At least 8 characters)`);
+  if (reason === null) return;
+  if (reason.trim().length < 8) { showToast('Enter a review reason of at least 8 characters', 'error'); return; }
+  const result = await rpc('mcc_review_admin_access', {
+    p_token: token, p_admin_id: adminId, p_department: department,
+    p_decision: decision, p_reason: reason.trim(),
+  });
+  if (!result?.ok) { showToast(result?.error || 'Could not record access review', 'error'); return; }
+  showToast(decision === 'revoke' ? 'Access revoked and review recorded' : 'Access retained and review recorded');
+  await loadAdmins();
 }
 async function loadAdminAccessHistory() {
   const body = document.getElementById('adminAccessHistoryBody');
@@ -3607,7 +3624,7 @@ async function loadAdminAccessHistory() {
   const result = await rpc('admin_search_audit', {
     p_token: token,
     p_search: document.getElementById('adminAccessHistorySearch')?.value.trim() || '',
-    p_action: 'admin_access_reason',
+    p_action: 'admin_access',
     p_from: null,
     p_to: null,
     p_page: adminAccessHistoryPage,
